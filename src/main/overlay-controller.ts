@@ -130,8 +130,9 @@ export function createOverlayController({
 
   function poll() {
     if (!canPoll()) return;
-    const sample = playback.canRender() ? readCue() : null;
-    const nextTrack = sample?.track ?? null;
+    const current = readCue();
+    const sample = playback.canRender() ? current : null;
+    const nextTrack = current?.track ?? null;
     const nextText = sample?.text ?? "";
     if (
       track === nextTrack &&
@@ -225,6 +226,7 @@ export function createOverlayController({
     resultView = undefined;
     const { expression, context } = selection;
     if (client.session() !== "signed-in") {
+      postSession();
       send({
         type: "lookup",
         state: {

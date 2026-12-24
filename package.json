@@ -11,7 +11,7 @@
     "test": "vitest run",
     "api:probe": "bun --no-env-file scripts/api-probe.ts",
     "build": "bun scripts/build.ts",
-    "pack": "bun run build && cd dist && /Applications/IINA.app/Contents/MacOS/iina-plugin pack iina-lingualeo"
+    "pack": "bun run build && cd dist && printf 'y\\n' | /Applications/IINA.app/Contents/MacOS/iina-plugin pack iina-lingualeo"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
