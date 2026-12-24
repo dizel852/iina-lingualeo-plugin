@@ -174,6 +174,58 @@ test("demo sign-in and explicitly requested lookup expose renderable fields only
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
+test("hiding the same subtitle track dismisses the lookup and releases its pause", async () => {
+  const {
+    controller,
+    send,
+    session,
+    useCue,
+    setPrimaryVisible,
+    pause,
+    resume,
+  } = setup();
+  controller.setReplacePrimary(false);
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  await controller.receive(select(actualCue(send.mock.calls), 0, 12));
+  expect(pause).toHaveBeenCalledTimes(1);
+
+  setPrimaryVisible(false);
+  controller.poll();
+  expect(send).toHaveBeenCalledWith({
+    type: "lookup",
+    state: { type: "idle" },
+  });
+  expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
+  expect(resume).toHaveBeenCalledTimes(1);
+});
+
+test("a lookup after session expiry updates the overlay sign-in control", async () => {
+  const { controller, send, session, useCue, lookup } = setup();
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  expect(send).toHaveBeenCalledWith({
+    type: "session",
+    mode: "demo",
+    state: "signed-in",
+  });
+
+  session.mockReturnValue("signed-out");
+  await controller.receive(select(actualCue(send.mock.calls), 0, 12));
+  expect(lookup).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledWith({
+    type: "session",
+    mode: "demo",
+    state: "signed-out",
+  });
+});
+
 test("only the chosen current candidate can save; duplicate clicks and unknown outcomes are blocked", async () => {
   const { controller, session, useCue, send, add } = setup();
   useCue("How are you?");

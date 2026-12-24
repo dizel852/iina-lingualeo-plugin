@@ -21,11 +21,11 @@ Automated tests do not contact LinguaLeo.
 ```sh
 bun run build
 /Applications/IINA.app/Contents/MacOS/iina-plugin link dist/iina-lingualeo
-# Optional development archive (rebuilds first):
+# Optional development archive (rebuilds and replaces the same-version archive):
 bun run pack
 ```
 
-If you already linked this checkout, rebuilding is enough; do not run `link` again. Restart IINA when convenient and choose **Plugin → Show LinguaLeo overlay**, or enable it in the plugin's Preferences. With live access off (the default), **Sign in to demo** uses fixtures; select `How are you` for canned translations and click a plus to try a simulated save. Click a word, drag across words, or click a word then Shift-click another to select a phrase. Press Escape, click outside the popup, or use Close to clear the highlight and release a pause owned by the plugin. The development archive is `dist/iina-lingualeo-0.0.3.iinaplgz`.
+If you already linked this checkout, rebuilding is enough; do not run `link` again. Restart IINA when convenient and choose **Plugin → Show LinguaLeo overlay**, or enable it in the plugin's Preferences. With live access off (the default), **Sign in to demo** uses fixtures; select `How are you` for canned translations and click a plus to try a simulated save. Click a word, drag across words, or click a word then Shift-click another to select a phrase. Use **Close** or press Escape while the overlay has keyboard focus to clear the highlight and release a pause owned by the plugin. Clicks on the video outside the popup go to IINA and may not dismiss the popup. The development archive is `dist/iina-lingualeo-0.0.3.iinaplgz`.
 
 **Replace native primary text subtitles** is off by default. If you enable it, turn off the overlay from IINA's **Plugin** menu before unloading or updating the plugin. IINA does not guarantee a chance to restore native visibility on unload. To remove the development link, then run `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` and restart when convenient.
 

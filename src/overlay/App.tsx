@@ -244,17 +244,21 @@ function TranslationList({
                   });
                 }}
               >
-                <span aria-hidden="true">
-                  {status === "saved" ? (
-                    "✓"
-                  ) : status === "saving" ? (
-                    <span className="spinner" />
-                  ) : status === "unknown" ? (
-                    "!"
-                  ) : (
-                    "+"
-                  )}
-                </span>
+                {status === "saving" ? (
+                  <span className="spinner" aria-hidden="true" />
+                ) : (
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path
+                      d={
+                        status === "saved"
+                          ? "m4 8 3 3 5-6"
+                          : status === "unknown"
+                            ? "M8 4v5m0 3h.01"
+                            : "M3 8h10M8 3v10"
+                      }
+                    />
+                  </svg>
+                )}
               </button>
               {status === "saved" && (
                 <span className="screen-reader" role="status">
@@ -430,7 +434,9 @@ export function App({
                 send({ type: "close-lookup" });
               }}
             >
-              <span aria-hidden="true">×</span>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <path d="m4 4 8 8m0-8-8 8" />
+              </svg>
             </button>
           </header>
           <div className="panel-content">
