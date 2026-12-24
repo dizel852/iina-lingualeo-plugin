@@ -15,6 +15,8 @@ export function createPlaybackInteraction(player: Player) {
     if (ownsVisibility && player.isPrimaryVisible()) {
       ownsVisibility = false;
       visibilityOverridden = true;
+    } else if (visibilityOverridden && !player.isPrimaryVisible()) {
+      visibilityOverridden = false;
     }
   }
 
@@ -49,6 +51,13 @@ export function createPlaybackInteraction(player: Player) {
       if (visibilityOverridden || !player.isPrimaryVisible()) return;
       player.setPrimaryVisible(false);
       ownsVisibility = !player.isPrimaryVisible();
+    },
+    hideOwnedPrimary() {
+      primaryVisibilityChanged();
+      if (!ownsVisibility) return false;
+      // Native subtitles are already hidden; stop replacing them without changing mpv.
+      ownsVisibility = false;
+      return true;
     },
     restorePrimary() {
       primaryVisibilityChanged();

@@ -33,6 +33,7 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   const item = { selected: false };
   vi.stubGlobal("iina", {
     overlay,
+    input: { onKeyDown: vi.fn() },
     mpv: { getString, getFlag: () => true, set: vi.fn() },
     core: { window: { loaded: false }, status: { idle: true } },
     event: {
@@ -89,6 +90,81 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   expect(overlay.hide).toHaveBeenCalled();
 });
 
+test("V hides the overlay-owned primary without flashing native subtitles and the next V brings it back", async () => {
+  vi.useFakeTimers();
+  let visible = true;
+  const set = vi.fn((_key: string, value: boolean) => {
+    visible = value;
+  });
+  const bindings = { v: { action: "cycle sub-visibility" } };
+  const onKeyDown = vi.fn<IINA.API.Input["onKeyDown"]>();
+  const postMessage = vi.fn();
+  const on = (name: string, handler: (payload?: unknown) => void) => {
+    handlers.set(name, handler);
+  };
+  vi.stubGlobal("iina", {
+    overlay: {
+      loadFile: vi.fn(),
+      show: vi.fn(),
+      setClickable: vi.fn(),
+      onMessage: on,
+      postMessage,
+    },
+    input: { onKeyDown, PRIORITY_HIGH: 100, getAllKeyBindings: () => bindings },
+    mpv: {
+      getString: (key: string) =>
+        key === "sid" ? "1" : key === "sub-text" ? "How are you?" : null,
+      getFlag: (key: string) => key === "sub-visibility" && visible,
+      set,
+    },
+    core: { window: { loaded: true }, status: { idle: false } },
+    event: { on },
+    preferences: { get: () => true },
+    menu: { item: () => ({ selected: false }), addItem: vi.fn() },
+    console: { log: vi.fn() },
+  });
+  const lastMessage = () => decodeMainMessage(postMessage.mock.lastCall?.[1]);
+  const acknowledgeCue = () => {
+    const message = lastMessage();
+    expect(message).toMatchObject({
+      type: "cue",
+      cue: { text: "How are you?" },
+    });
+    if (message?.type === "cue")
+      emit("phase2-overlay", { type: "rendered", cueId: message.cue?.id });
+  };
+  const pressV = (isRepeat = false) => {
+    if (onKeyDown.mock.lastCall?.[1]({ x: 0, y: 0, isRepeat })) return true;
+    if (bindings.v.action === "cycle sub-visibility") {
+      visible = !visible;
+      emit("mpv.sub-visibility.changed", visible);
+    }
+    return false;
+  };
+
+  await import("../../src/main/index");
+  expect(onKeyDown).toHaveBeenCalledExactlyOnceWith(
+    "v",
+    expect.any(Function),
+    100,
+  );
+  emit("iina.plugin-overlay-loaded");
+  emit("phase2-overlay", { type: "ready" });
+  acknowledgeCue();
+  pressV();
+  expect(visible).toBe(false);
+  expect(lastMessage()).toEqual({ type: "cue", cue: null });
+  expect(pressV(true)).toBe(true);
+  expect(set).toHaveBeenCalledExactlyOnceWith("sub-visibility", false);
+
+  expect(pressV()).toBe(false);
+  acknowledgeCue();
+  expect(visible).toBe(false);
+  expect(set).toHaveBeenCalledTimes(2);
+  bindings.v.action = "cycle pause";
+  expect(pressV()).toBe(false);
+});
+
 test("live mode opens a separate sign-in window and only sends authentication and explicit read-only lookup", async () => {
   vi.useFakeTimers();
   const on = (name: string, handler: (payload?: unknown) => void) => {
@@ -127,6 +203,7 @@ test("live mode opens a separate sign-in window and only sends authentication an
       postMessage: loginPost,
     },
     http: { post },
+    input: { onKeyDown: vi.fn() },
     mpv: {
       getString: (key: string) =>
         key === "sid" ? "1" : key === "sub-text" ? "How are you?" : undefined,

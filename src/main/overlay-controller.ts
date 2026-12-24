@@ -118,9 +118,11 @@ export function createOverlayController({
     if (ready) send({ type: "lookup", state: { type: "idle" } });
   }
 
-  function clearCue() {
-    playback.restorePrimary();
-    track = null;
+  function clearCue(keepTrack = false) {
+    if (!keepTrack) {
+      playback.restorePrimary();
+      track = null;
+    }
     lastSample = null;
     cue = null;
     painted = false;
@@ -144,7 +146,6 @@ export function createOverlayController({
     lastSample = sample;
     const changedTrack = track !== nextTrack;
     if (changedTrack) playback.invalidatePause();
-    playback.restorePrimary();
     painted = false;
     const previousCue = cue;
     track = nextTrack;
@@ -158,6 +159,9 @@ export function createOverlayController({
             trackRole: "primary",
           }
         : null;
+    // An empty sample on the same text track is a gap, not a reason to show native subtitles.
+    if (changedTrack || !sample || (nextText && !cue))
+      playback.restorePrimary();
     if (previousCue && (changedTrack || !cue)) clearLookup();
     if (cue || previousCue) send({ type: "cue", cue });
   }
@@ -411,7 +415,8 @@ export function createOverlayController({
     seekStarted() {
       playback.invalidatePause();
       seeking = true;
-      clearCue();
+      // Seeking invalidates the cue, not the selected track.
+      clearCue(true);
     },
     seekFinished() {
       seeking = false;

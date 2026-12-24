@@ -13,7 +13,7 @@ import { createOverlayController } from "./overlay-controller";
 import { createPlaybackInteraction } from "./playback-interaction";
 import { readPrimarySample } from "./subtitle-source";
 
-const { core, event, mpv, overlay, menu, preferences } = iina;
+const { core, event, input, mpv, overlay, menu, preferences } = iina;
 const demo = createDemoSession();
 const live = createLiveSession(
   createLinguaLeoClient(
@@ -114,6 +114,20 @@ const toggle = menu.item("Show LinguaLeo overlay", () => {
   menu.forceUpdate();
 });
 menu.addItem(toggle);
+
+let consumedPrimaryToggle = false;
+input.onKeyDown(
+  "v",
+  ({ isRepeat }) => {
+    if (isRepeat) return consumedPrimaryToggle;
+    consumedPrimaryToggle =
+      input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
+      playback.hideOwnedPrimary();
+    if (consumedPrimaryToggle) poll();
+    return consumedPrimaryToggle;
+  },
+  input.PRIORITY_HIGH,
+);
 
 event.on("iina.window-loaded", () => {
   windowOpen = true;
