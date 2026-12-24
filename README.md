@@ -1,10 +1,10 @@
 # IINA LinguaLeo
 
-Unofficial personal-use project for looking up English subtitle selections in IINA and saving an explicitly chosen translation to LinguaLeo. The [implementation plan](IINA-LinguaLeo-implementation-plan.md) is the product specification. No plugin package or UI exists yet.
+Unofficial personal-use project for looking up English subtitle selections in IINA and saving an explicitly chosen translation to LinguaLeo. The [implementation plan](IINA-LinguaLeo-implementation-plan.md) is the product specification. The Phase 2 package is an offline demo, not an install-tested release or a live dictionary integration.
 
 ## Development
 
-Local inventory: Apple Silicon macOS 26.3.1 (25D2128), IINA 1.5.2 (184), Bun 1.3.4, Node.js 26.9.0, npm 11.19.1, Git 2.51.0. The IINA CLI at `/Applications/IINA.app/Contents/MacOS/iina-plugin` lists `new <name> [--url=template_url]`, `link <path>`, `unlink <path>` and `pack <dir>`; it was not used to modify IINA.
+Local inventory: Apple Silicon macOS 26.3.1 (25D2128), IINA 1.5.2 (184) with mpv 0.41.0, Bun 1.3.4, Node.js 26.9.0, npm 11.19.1, Git 2.51.0. The IINA CLI at `/Applications/IINA.app/Contents/MacOS/iina-plugin` lists `new <name> [--url=template_url]`, `link <path>`, `unlink <path>` and `pack <dir>`; the development link was exercised in a temporary profile, not installed in the user's usual IINA profile.
 
 ```sh
 bun install --frozen-lockfile
@@ -14,7 +14,20 @@ bun run format:check
 bun run test
 ```
 
-Automated tests do not contact LinguaLeo. Build and pack commands belong to the plugin phases.
+Automated tests do not contact LinguaLeo.
+
+## Phase 2 IINA demo
+
+```sh
+bun run build
+/Applications/IINA.app/Contents/MacOS/iina-plugin link dist/iina-lingualeo
+# Optional development archive (rebuilds first):
+bun run pack
+```
+
+Restart IINA when convenient and choose **Plugin → Show LinguaLeo demo** in the player, or enable the checkbox in the plugin's preferences. The overlay keeps native subtitles visible. **Sign in to demo** uses fixtures, not real credentials; the sample cue `How are you?` has canned translations. No account save is available. The development archive is `dist/iina-lingualeo-0.0.1.iinaplgz`. To remove the development link, use `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` and restart when convenient.
+
+The [IINA integration notes](docs/integration-notes.md) describe the pending player/stream smoke tests and the native HTTP blocker.
 
 ## API proof of concept
 

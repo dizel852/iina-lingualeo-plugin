@@ -1,6 +1,6 @@
 # LinguaLeo API contracts
 
-## Observed in the specification, not reproduced here
+## Observed request/response shapes from the specification
 
 | Operation | Observed shape                                                                                                                                                                                                                                                                                                                                                                                       |
 | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -13,21 +13,21 @@ An unrelated captured training call sent cookies named `remember` (matching the 
 ## Assumptions to verify
 
 - Permitted third-party use and the provider-supported authentication path. No public developer API or authorization flow was found in the initial search. The [published Russian user agreement](https://lingualeo.com/ru/blog/termsofuse/) does not establish permission for this integration; ask [LinguaLeo support](https://support.lingualeo.com/) for the applicable terms and supported access. This is not a finding that API access is forbidden.
-- Anonymous vs authenticated lookup; session cookie scope and lifetime; required fields; how lookup/add report expired sessions and limits. No refresh route is known.
-- Matching successful write and dictionary visibility. Full cue persistence, empty `pic`, other target languages, and duplicate/membership behavior are not established. `is_user`, `ut`, and XP are not proof of a save.
+- Anonymous lookup, individual field and cookie requirements, cookie scope and lifetime, and application-level expiry/rate-limit codes remain unverified. No refresh route is known.
+- Non-empty subtitle context persistence, non-empty `pic` handling, other target languages, and duplicate/membership behavior are unverified. `is_user`, `ut`, and XP are not proof of a save.
 
-## Verified here
+## Verified behavior — Phase 1 complete
 
-No live LinguaLeo API calls. Checked-in fixtures are synthetic, not captures or evidence of provider support. Mocked tests cover serializers, response/status validation, in-memory session behavior, explicit single-write confirmation, and unknown outcomes. A local pseudo-terminal smoke test on Bun 1.3.4 used mocked fetch: the synthetic password did not echo, and lookup plus one explicitly approved mock write completed. No account was accessed or changed.
+The account owner reported running the local Bun probe: `/api/auth` returned HTTP 200, authenticated `gettranslates` returned valid translations, and one explicitly approved `SetWords` produced a successful operation. The new expression was then found in the official vocabulary. That write used empty strings for both `translation.ctx` and `translation.pic`; the service accepted them. This establishes that the tested session flow worked for the probe, not that every field is required or that the endpoints are a supported public API.
+
+The owner supplied a result summary, not a sanitized matching request/response capture. Checked-in fixtures remain synthetic. No additional lookup or account write was performed by the assistant. The mocked terminal test verified that the local Bun password prompt did not echo.
 
 ## Probe implementation decisions (not server guarantees)
 
 - Authenticated requests explicitly test `remember` and `userid` only on the two exact API routes. The probe uses no Bearer header, browser header spoofing, redirects, or browser cookie import. It does not yet apply `Set-Cookie` responses; if cookie issuance/rotation or another flow is required, validate the provider-supported method before adapting it. Session expiry uses Unix seconds with a conservative HTTP `Date` adjustment. Only HTTP 401/403 are known local mappings; application-level session-error codes are unverified.
 - `translate` permits missing/null/empty arrays and skips unusable candidates; a non-array value is invalid. Candidate text is the first nonblank `tr`, `value`, or `translate_value`, in that order. Duplicate display text stays separately selectable. Top-level `translation`, lemma, and membership flags do not drive writes. A candidate image is passed only for the observed exact HTTPS CDN origin; otherwise the probe previews empty `pic`. Context is only sent on the explicitly confirmed write. The local probe accepts a one-line context; the client preserves multiline input.
-- A save requires a successful HTTP response, root `ok`, exactly one item with `ok`, and consistent word value, IDs, translation and set when returned. A literal root/item `error` or HTTP 401/403/429 is treated as a rejection by this prototype; an unexpected/missing result, contradictory returned word, other HTTP failure, timeout or transport loss is unknown. No automatic retry. Dictionary inspection is still required for the Phase 1 gate, including whether context survived.
+- A save requires a successful HTTP response, root `ok`, exactly one item with `ok`, and consistent word value, IDs, translation and set when returned. A literal root/item `error` or HTTP 401/403/429 is treated as a rejection by this prototype; an unexpected/missing result, contradictory returned word, other HTTP failure, timeout or transport loss is unknown. No automatic retry. For live verification, this response validation is separate from confirming the entry in the official dictionary.
 
-## Phase 1 gate: blocked before live verification
+## Phase 2 — IINA transport
 
-Provider-permitted third-party access and its supported login method are not established; the account owner has not run a local login or approved any vocabulary write. There are no verified login, lookup, or matching write results to record. Do not start Phase 2 or React on the basis of fixture tests.
-
-To resume, ask [LinguaLeo support](https://support.lingualeo.com/) whether a personal IINA plugin may perform lookup and an explicit dictionary add, and which auth/API flow is supported. If the provider confirms the observed flow, the account owner can run the local read-only steps in the README. Check HTTP status and observed response fields without capturing secrets; then preview one chosen disposable expression, translation and set and obtain explicit approval before a single write. Verify the result on the official dictionary site and record a sanitized matching request/response fixture. No second write or duplicate test without separate approval. If no supported integration is available, consider manual saving through LinguaLeo or a clearly labeled offline prototype, only if requested.
+See [integration notes](integration-notes.md) for native HTTP compatibility, the credential-handling blocker, and the runtime test matrix. Phase 1 success does not verify IINA's transport. No additional live write is authorized by the Phase 1 verification.

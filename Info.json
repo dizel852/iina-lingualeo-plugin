@@ -1,0 +1,12 @@
+{
+  "name": "IINA LinguaLeo",
+  "version": "0.0.1",
+  "identifier": "local.iina.lingualeo",
+  "author": { "name": "IINA LinguaLeo contributors" },
+  "description": "Offline Phase 2 demo for subtitle lookup. Does not access your LinguaLeo account.",
+  "entry": "main.js",
+  "preferencesPage": "preferences.html",
+  "preferenceDefaults": { "enabled": false },
+  "permissions": ["video-overlay"],
+  "allowedDomains": ["lingualeo.com", "api.lingualeo.com"]
+}

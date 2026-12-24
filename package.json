@@ -9,12 +9,22 @@
     "lint": "biome lint .",
     "format:check": "biome format .",
     "test": "vitest run",
-    "api:probe": "bun --no-env-file scripts/api-probe.ts"
+    "api:probe": "bun --no-env-file scripts/api-probe.ts",
+    "build": "bun scripts/build.ts",
+    "pack": "bun run build && cd dist && /Applications/IINA.app/Contents/MacOS/iina-plugin pack iina-lingualeo"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",
     "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "iina-plugin-definition": "0.99.5",
     "typescript": "6.0.3",
+    "vite": "8.4.6",
     "vitest": "5.1.2"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
   }
 }

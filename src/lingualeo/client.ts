@@ -59,9 +59,10 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         body: JSON.stringify(payload),
       });
     } catch (error) {
+      const code = error instanceof ApiError ? error.code : undefined;
       throw new ApiError(
-        error instanceof ApiError && error.code === "timeout"
-          ? "timeout"
+        code === "timeout" || code === "transport-unavailable"
+          ? code
           : "network",
       );
     }
@@ -154,6 +155,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
             "access-blocked",
             "rate-limited",
             "application",
+            "transport-unavailable",
           ].includes(reason)
         ) {
           return { state: "rejected", reason };
