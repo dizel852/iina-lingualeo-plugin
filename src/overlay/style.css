@@ -58,7 +58,9 @@ body {
 }
 
 .word:hover:not(.selected) {
-  background: rgb(255 255 255 / 15%);
+  --hover-highlight: rgb(255 255 255 / 15%);
+  background: var(--hover-highlight);
+  box-shadow: 0 0 0 0.1em var(--hover-highlight);
 }
 
 .cue .selected {
