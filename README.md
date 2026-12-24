@@ -14,4 +14,12 @@ bun run format:check
 bun run test
 ```
 
-Automated tests do not contact LinguaLeo. Build and pack commands belong to the plugin phases. See [API contracts and gate status](docs/api-contracts.md). Never put credentials into chat, environment files, fixtures, or command-line arguments.
+Automated tests do not contact LinguaLeo. Build and pack commands belong to the plugin phases.
+
+## API proof of concept
+
+- **Offline:** `bun run api:probe` in a local terminal, then choose `preview`. It prints a SetWords body without contacting LinguaLeo.
+- **Live, only after provider permission and a supported sign-in path are confirmed:** `bun run api:probe --permitted-live`. For the observed flow, start with `anonymous` to compare an unauthenticated lookup, then `login` and `lookup` (for example, `how are you`). The password prompt does not echo. Credentials are not loaded from dotenv; sign-out clears the in-memory session.
+- **One write:** use `save` after a signed-in lookup. Check the destination, choose a disposable expression and specific translation, and review the preview before typing `ADD ONCE`. Anything else cancels. The process ends after that attempt; an uncertain outcome means check the official dictionary before considering a retry. Do not assume ID `3` is your set.
+
+The [API contracts and gate status](docs/api-contracts.md) document what is and is not verified. Never put credentials into chat, environment files, fixtures, logs, or command-line arguments.

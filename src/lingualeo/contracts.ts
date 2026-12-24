@@ -1,0 +1,184 @@
+import type {
+  LanguagePair,
+  TranslationCandidate,
+  VocabularyEntry,
+} from "../domain/vocabulary";
+import { ApiError } from "./transport";
+
+const envelope = { apiVersion: "1.0.0", port: 1001 } as const;
+
+export const loginPayload = (email: string, password: string) => ({
+  type: "mixed",
+  credentials: { email, password },
+});
+
+export const lookupPayload = (text: string, langPair: LanguagePair) => ({
+  ...envelope,
+  data: {
+    text,
+    langPair: { source: langPair.source, target: langPair.target },
+  },
+});
+
+export function savePayload(entry: VocabularyEntry) {
+  if (
+    !entry.expression.trim() ||
+    !entry.translation.trim() ||
+    !Number.isSafeInteger(entry.wordSetId) ||
+    entry.wordSetId < 1
+  ) {
+    throw new ApiError("invalid-entry");
+  }
+  if (entry.imageUrl && !isCandidateImage(entry.imageUrl))
+    throw new ApiError("invalid-image");
+  return {
+    ...envelope,
+    userId: "",
+    data: [
+      {
+        action: "add",
+        valueList: {
+          wordValue: entry.expression,
+          wordSetId: entry.wordSetId,
+          translation: {
+            tr: entry.translation,
+            ctx: entry.context ?? "",
+            pic: entry.imageUrl ?? "",
+          },
+        },
+      },
+    ],
+  };
+}
+
+function isCandidateImage(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.origin === "https://contentcdn.lingualeo.com" &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
+function object(value: unknown): Record<string, unknown> | undefined {
+  if (value && typeof value === "object" && !Array.isArray(value))
+    return { ...value };
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+function id(value: unknown): string | undefined {
+  return typeof value === "number" && Number.isSafeInteger(value)
+    ? String(value)
+    : text(value);
+}
+
+function requireOk(body: unknown) {
+  const data = object(body);
+  if (!data || !text(data.status)) throw new ApiError("invalid-response");
+  if (data.status !== "ok") throw new ApiError("application");
+  return data;
+}
+
+export function parseLogin(body: unknown) {
+  const { accessToken, refreshToken, userId, expiredAt } = requireOk(body);
+  // RFC 6265 cookie-octet; never interpolate delimiters or control characters.
+  const cookieOctets = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+  if (
+    !text(accessToken) ||
+    typeof refreshToken !== "string" ||
+    !cookieOctets.test(refreshToken) ||
+    typeof userId !== "number" ||
+    !Number.isSafeInteger(userId) ||
+    userId < 1 ||
+    typeof expiredAt !== "number" ||
+    !Number.isSafeInteger(expiredAt) ||
+    expiredAt < 1
+  ) {
+    throw new ApiError("invalid-response");
+  }
+  return { refreshToken, userId, expiresAt: expiredAt };
+}
+
+export interface LookupResult {
+  readonly candidates: readonly TranslationCandidate[];
+  readonly transcription?: string;
+}
+
+export function parseLookup(body: unknown): LookupResult {
+  const data = requireOk(body);
+  const rows = data.translate ?? [];
+  if (!Array.isArray(rows)) throw new ApiError("invalid-response");
+  const candidates = rows.flatMap((row, index) => {
+    const candidate = object(row);
+    if (!candidate) return [];
+    const translation =
+      text(candidate.tr) ??
+      text(candidate.value) ??
+      text(candidate.translate_value);
+    if (!translation) return [];
+    const image = text(candidate.pic_url);
+    return [
+      {
+        id: String(index),
+        text: translation,
+        context: text(candidate.ctx),
+        partOfSpeech: text(candidate.pos),
+        imageUrl: image && isCandidateImage(image) ? image : undefined,
+        sourceIds: {
+          id: id(candidate.id),
+          translationId: id(candidate.twordId),
+        },
+      },
+    ];
+  });
+  const transcription = text(data.transcription);
+  return transcription ? { candidates, transcription } : { candidates };
+}
+
+export function validateSave(body: unknown, entry: VocabularyEntry): void {
+  const root = object(body);
+  if (root?.status === "error") throw new ApiError("application");
+  const rows = root?.data;
+  const item =
+    Array.isArray(rows) && rows.length === 1 ? object(rows[0]) : undefined;
+  if (root?.status !== "ok" || !item) throw new ApiError("invalid-response");
+  if (item.status === "error") throw new ApiError("application");
+  if (item.status !== "ok" || !matchesWord(item, entry))
+    throw new ApiError("invalid-response");
+}
+
+function matchesWord(
+  item: Record<string, unknown>,
+  entry: VocabularyEntry,
+): boolean {
+  const itemId = id(item.wordId);
+  if (item.wordId !== undefined && !itemId) return false;
+  if (item.word === undefined) return true;
+  const word = object(item.word);
+  if (!word) return false;
+  const wordId = id(word.wordId);
+  if (word.wordId !== undefined && (!wordId || (itemId && itemId !== wordId)))
+    return false;
+  return (
+    (word.wordValue === undefined || word.wordValue === entry.expression) &&
+    matchesList(word.translations, (row) => row?.tr === entry.translation) &&
+    matchesList(word.wordSets, (row) => id(row?.id) === String(entry.wordSetId))
+  );
+}
+
+function matchesList(
+  value: unknown,
+  matches: (row: Record<string, unknown> | undefined) => boolean,
+): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.some((row) => matches(object(row))))
+  );
+}
