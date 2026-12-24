@@ -1,0 +1,51 @@
+{
+  "login": {
+    "status": "ok",
+    "apiVersion": "1.0.0",
+    "userId": 42,
+    "accessToken": "synthetic-access-placeholder",
+    "refreshToken": "synthetic-refresh-placeholder",
+    "expiredAt": 2000000000,
+    "locale": true
+  },
+  "lookup": {
+    "status": "ok",
+    "word_value": "how are you",
+    "transcription": "hˈaʊ wə ju",
+    "translation": "Как дела?",
+    "translate": [
+      {
+        "id": 7,
+        "twordId": "101",
+        "tr": "Как дела?",
+        "ctx": "First example.",
+        "pos": null
+      },
+      {
+        "id": "7",
+        "twordId": 102,
+        "value": "Как дела?",
+        "ctx": "Different example."
+      },
+      { "tr": "", "value": null, "translate_value": "Как поживаете?" }
+    ]
+  },
+  "save": {
+    "status": "ok",
+    "data": [
+      {
+        "status": "ok",
+        "wordId": 24,
+        "word": {
+          "wordId": "24",
+          "wordValue": "how are you",
+          "translations": [
+            { "tr": "Как поживаете?", "ctx": "She asked, ‘how are you?’" }
+          ],
+          "wordSets": [{ "id": 3 }]
+        }
+      }
+    ],
+    "xpAdded": 0
+  }
+}
