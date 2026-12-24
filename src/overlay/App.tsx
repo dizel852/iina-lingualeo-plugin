@@ -1,79 +1,454 @@
-import type { SubtitleCue } from "../domain/subtitle";
 import {
-  type LookupView,
-  type MainMessage,
-  maxLookupLength,
-  type OverlayMessage,
+  Fragment,
+  type PointerEvent,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
+import type {
+  CueRange,
+  LookupMode,
+  LookupView,
+  MainMessage,
+  OverlayMessage,
 } from "../shared/bridge";
+import { positionPopup } from "./popup-position";
 
 type SessionState = Extract<MainMessage, { type: "session" }>["state"];
 
 interface AppProps {
   cue: SubtitleCue | null;
+  replacePrimary?: boolean;
   session: SessionState;
+  mode?: LookupMode;
   lookup: LookupView;
   send(message: OverlayMessage): void;
 }
 
-export function App({ cue, session, lookup, send }: AppProps) {
-  const signedIn = session === "signed-in";
-  const available = !!cue && cue.text.trim().length <= maxLookupLength;
+function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
+  let index = fallback;
+  let best = Infinity;
+  for (const word of event.currentTarget.querySelectorAll<HTMLElement>(
+    "[data-word]",
+  )) {
+    for (const rect of word.getClientRects()) {
+      const x = Math.max(
+        rect.left - event.clientX,
+        event.clientX - rect.right,
+        0,
+      );
+      const y = Math.max(
+        rect.top - event.clientY,
+        event.clientY - rect.bottom,
+        0,
+      );
+      const distance = x * x + y * y;
+      if (distance >= best) continue;
+      best = distance;
+      index = Number(word.dataset.word);
+    }
+  }
+  return index;
+}
+
+function SubtitleWords({
+  cue,
+  selection,
+  send,
+}: {
+  cue: SubtitleCue;
+  selection?: CueRange;
+  send: AppProps["send"];
+}) {
+  const anchor = useRef<number | undefined>(undefined);
+  const gesture = useRef<{ pointer: number; from: number; hit: number } | null>(
+    null,
+  );
+  const [preview, setPreview] = useState<CueRange>();
+  const words = subtitleWords(cue.text);
+  const range = preview ?? selection;
+  const isSelected = (start: number, end: number) =>
+    range && range.start <= start && end <= range.end;
+
+  function wordRange(from: number, to: number): CueRange | undefined {
+    const first = Math.min(from, to);
+    const last = Math.max(from, to);
+    if (first === 0 && last === words.length - 1 && first !== last)
+      return {
+        cueId: cue.id,
+        start: cue.text.length - cue.text.trimStart().length,
+        end: cue.text.trimEnd().length,
+      };
+    const start = words[first]?.start;
+    const end = words[last]?.end;
+    if (start !== undefined && end !== undefined)
+      return { cueId: cue.id, start, end };
+  }
+
+  function select(from: number, to: number) {
+    const selected = wordRange(from, to);
+    if (!selected) return;
+    anchor.current = from;
+    send({ type: "select-expression", ...selected });
+  }
+
+  function cancelGesture() {
+    gesture.current = null;
+    setPreview(undefined);
+  }
+
+  function separator(start: number, end: number) {
+    if (start === end) return null;
+    if (!range || range.start >= end || range.end <= start)
+      return cue.text.slice(start, end);
+    const selectedStart = Math.max(start, range.start);
+    const selectedEnd = Math.min(end, range.end);
+    return (
+      <>
+        {cue.text.slice(start, selectedStart)}
+        <span className="selected">
+          {cue.text.slice(selectedStart, selectedEnd)}
+        </span>
+        {cue.text.slice(selectedEnd, end)}
+      </>
+    );
+  }
+
   return (
-    <section aria-label="LinguaLeo demo" className="panel">
-      <strong>LinguaLeo demo · offline</strong>
-      <p className="note">
-        Live sign-in is unavailable in this IINA version. No account is accessed
-        or modified.
+    <section
+      className="cue"
+      aria-label="Primary subtitles"
+      onPointerMove={(event) => {
+        const active = gesture.current;
+        if (!active || active.pointer !== event.pointerId) return;
+        const hit = nearestWord(event, active.hit);
+        if (active.hit === hit) return;
+        active.hit = hit;
+        setPreview(wordRange(active.from, hit));
+      }}
+      onPointerUp={(event) => {
+        const active = gesture.current;
+        if (!active || active.pointer !== event.pointerId) return;
+        const hit = nearestWord(event, active.hit);
+        cancelGesture();
+        select(active.from, hit);
+      }}
+      onLostPointerCapture={(event) => {
+        if (gesture.current?.pointer === event.pointerId) cancelGesture();
+      }}
+    >
+      {words.map(({ start, end }, index) => (
+        <Fragment key={start}>
+          {separator(words[index - 1]?.end ?? 0, start)}
+          <button
+            type="button"
+            className={isSelected(start, end) ? "word selected" : "word"}
+            data-clickable
+            data-word={index}
+            aria-pressed={!!isSelected(start, end)}
+            onPointerDown={(event) => {
+              if (event.button !== 0 || gesture.current) return;
+              const from = event.shiftKey ? (anchor.current ?? index) : index;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              gesture.current = { pointer: event.pointerId, from, hit: index };
+              setPreview(wordRange(from, index));
+            }}
+            onClick={(event) => {
+              if (event.detail === 0)
+                select(
+                  event.shiftKey ? (anchor.current ?? index) : index,
+                  index,
+                );
+            }}
+          >
+            {cue.text.slice(start, end)}
+          </button>
+        </Fragment>
+      ))}
+      {separator(words.at(-1)?.end ?? 0, cue.text.length)}
+    </section>
+  );
+}
+
+function TranslationList({
+  lookup,
+  demo,
+  signedIn,
+  send,
+}: {
+  lookup: Extract<LookupView, { type: "result" }>;
+  demo: boolean;
+  signedIn: boolean;
+  send: AppProps["send"];
+}) {
+  const submitted = useRef<LookupView>(undefined);
+  if (!lookup.candidates.length)
+    return (
+      <p role="status">
+        {demo
+          ? "No demo translations. Try selecting ‘how are you’."
+          : "No translations found."}
       </p>
-      <p className="cue">{cue?.text ?? "No primary text cue."}</p>
-      <div className="actions">
+    );
+
+  const error = lookup.candidates.find(
+    ({ save }) => save?.state === "rejected" || save?.state === "unknown",
+  );
+  const feedback =
+    error?.save && "message" in error.save
+      ? `${error.text}: ${error.save.message}`
+      : lookup.saveUnavailable
+        ? "Set a destination word-set ID in plugin Preferences to save."
+        : lookup.saving
+          ? "Saving translation…"
+          : "";
+  return (
+    <div className="translation-results">
+      <ul className="translations">
+        {lookup.candidates.map(({ id, text, save }) => {
+          const status = save?.state;
+          const label =
+            status === "saved"
+              ? `${demo ? "Demo saved" : "Saved to LinguaLeo"}: ${text}`
+              : status === "saving"
+                ? `Saving: ${text}`
+                : status === "unknown"
+                  ? `Unconfirmed save: ${text}`
+                  : `${status === "rejected" ? "Retry saving" : demo ? "Save in demo" : "Save to LinguaLeo"}: ${text}`;
+          return (
+            <li className="translation" key={id}>
+              <span>{text}</span>
+              <button
+                type="button"
+                data-clickable
+                className="save-translation"
+                data-state={status}
+                aria-label={label}
+                title={save && "message" in save ? save.message : label}
+                disabled={
+                  !signedIn ||
+                  lookup.saveUnavailable ||
+                  lookup.saving ||
+                  status === "saved" ||
+                  status === "unknown"
+                }
+                onClick={() => {
+                  if (submitted.current === lookup) return;
+                  submitted.current = lookup;
+                  send({
+                    type: "save-translation",
+                    lookupId: lookup.lookupId,
+                    candidateId: id,
+                  });
+                }}
+              >
+                <span aria-hidden="true">
+                  {status === "saved" ? (
+                    "✓"
+                  ) : status === "saving" ? (
+                    <span className="spinner" />
+                  ) : status === "unknown" ? (
+                    "!"
+                  ) : (
+                    "+"
+                  )}
+                </span>
+              </button>
+              {status === "saved" && (
+                <span className="screen-reader" role="status">
+                  {label}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <p className="save-feedback" role="status">
+        {feedback}
+      </p>
+    </div>
+  );
+}
+
+export function App({
+  cue,
+  replacePrimary = false,
+  session,
+  mode = "demo",
+  lookup,
+  send,
+}: AppProps) {
+  const demo = mode === "demo";
+  const popupOpen = lookup.type !== "idle";
+  const selection =
+    popupOpen && lookup.selection?.cueId === cue?.id
+      ? lookup.selection
+      : undefined;
+  const overlay = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    if (!popupOpen) return;
+    function onEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      event.preventDefault();
+      overlay.current
+        ?.querySelector<HTMLButtonElement>(".word.selected")
+        ?.focus({ preventScroll: true });
+      send({ type: "close-lookup" });
+    }
+    function onOutside(event: globalThis.PointerEvent) {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".panel, .cue, .account")
+      )
+        send({ type: "close-lookup" });
+    }
+    document.addEventListener("keydown", onEscape);
+    document.addEventListener("pointerdown", onOutside);
+    return () => {
+      document.removeEventListener("keydown", onEscape);
+      document.removeEventListener("pointerdown", onOutside);
+    };
+  }, [popupOpen, send]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Re-measure rendered text after a cue or popup update.
+  useLayoutEffect(() => {
+    const popup = panel.current;
+    const root = overlay.current;
+    if (!popup || !root) return;
+    function place() {
+      if (!popup || !root) return;
+      const width = window.innerWidth;
+      const height = window.innerHeight;
+      // IINA does not expose the secondary subtitle's actual bounds.
+      const subtitleFloor = height * (replacePrimary ? 0.88 : 0.76);
+      const subtitleCeiling = height * 0.14;
+      const subtitle = root.querySelector(".cue");
+      const words = subtitle?.querySelectorAll(".word.selected");
+      const first = words?.[0];
+      const last = words?.[words.length - 1];
+      const range = document.createRange();
+      if (first && last) {
+        range.setStartBefore(first);
+        range.setEndAfter(last);
+      }
+      const anchor =
+        first && last
+          ? range.getBoundingClientRect()
+          : (subtitle?.getBoundingClientRect() ?? {
+              left: width / 2,
+              right: width / 2,
+              top: subtitleFloor,
+              bottom: subtitleFloor,
+            });
+      const list = popup.querySelector(".translations");
+      const scroll = list?.scrollTop ?? 0;
+      popup.style.maxHeight = "none";
+      const { left, top, maxHeight } = positionPopup(
+        anchor,
+        { width, height, subtitleFloor, subtitleCeiling },
+        popup.getBoundingClientRect(),
+      );
+      Object.assign(popup.style, {
+        left: `${left}px`,
+        top: `${top}px`,
+        maxHeight: `${maxHeight}px`,
+      });
+      if (list) list.scrollTop = scroll;
+    }
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [cue, lookup, replacePrimary]);
+
+  return (
+    <section
+      ref={overlay}
+      aria-label="LinguaLeo"
+      className={replacePrimary ? undefined : "keep-native"}
+    >
+      <div className="account">
         <button
           type="button"
           data-clickable
-          disabled={session === "signing-in"}
-          onClick={() => send({ type: signedIn ? "sign-out" : "sign-in" })}
+          title={
+            demo
+              ? "Offline demo. No account is accessed or modified."
+              : "Plugin sign-out does not clear IINA’s native cookies."
+          }
+          onClick={() =>
+            send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
+          }
         >
-          {signedIn
-            ? "Sign out of demo"
+          {session === "signed-in"
+            ? demo
+              ? "Sign out of demo"
+              : "Sign out of plugin"
             : session === "signing-in"
-              ? "Signing in…"
-              : "Sign in to demo"}
-        </button>
-        <button
-          type="button"
-          data-clickable
-          disabled={!signedIn || !available || lookup.type === "loading"}
-          onClick={() => {
-            if (cue) send({ type: "lookup", cueId: cue.id });
-          }}
-        >
-          Look up cue
+              ? "Cancel sign-in"
+              : demo
+                ? "Sign in to demo"
+                : "Sign in to LinguaLeo"}
         </button>
       </div>
-      {cue && !available && (
-        <p className="note">This cue is too long for the demo.</p>
+      {cue && (
+        <SubtitleWords
+          key={cue.id}
+          cue={cue}
+          selection={selection}
+          send={send}
+        />
       )}
-      <div role="status" aria-live="polite">
-        {lookup.type === "loading" && "Looking up…"}
-        {lookup.type === "error" && lookup.message}
-        {lookup.type === "result" && (
-          <>
-            <p>
-              {lookup.expression}
-              {lookup.transcription && ` · ${lookup.transcription}`}
-            </p>
-            {lookup.candidates.length > 0 ? (
-              <ul>
-                {lookup.candidates.map(({ id, text }) => (
-                  <li key={id}>{text}</li>
-                ))}
-              </ul>
-            ) : (
-              <p>No demo translations. The sample cue is “how are you”.</p>
+      {popupOpen && (
+        <section ref={panel} className="panel" aria-label="Translation popup">
+          <header className="panel-header">
+            <h2
+              className={
+                lookup.selection && !selection
+                  ? "displaced-selection"
+                  : undefined
+              }
+            >
+              {lookup.expression ?? "LinguaLeo"}
+            </h2>
+            {lookup.type === "result" && lookup.transcription && (
+              <p className="transcription">{lookup.transcription}</p>
             )}
-          </>
-        )}
-      </div>
+            <button
+              type="button"
+              data-clickable
+              className="close-translation"
+              aria-label="Close translation"
+              onClick={(event) => {
+                if (event.detail === 0)
+                  overlay.current
+                    ?.querySelector<HTMLButtonElement>(".word.selected")
+                    ?.focus({ preventScroll: true });
+                send({ type: "close-lookup" });
+              }}
+            >
+              <span aria-hidden="true">×</span>
+            </button>
+          </header>
+          <div className="panel-content">
+            {lookup.type === "loading" && (
+              <p role="status">Looking up “{lookup.expression}”…</p>
+            )}
+            {lookup.type === "error" && <p role="status">{lookup.message}</p>}
+            {lookup.type === "result" && (
+              <TranslationList
+                lookup={lookup}
+                demo={demo}
+                signedIn={session === "signed-in"}
+                send={send}
+              />
+            )}
+          </div>
+        </section>
+      )}
     </section>
   );
 }

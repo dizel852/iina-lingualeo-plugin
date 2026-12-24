@@ -1,6 +1,6 @@
 # IINA LinguaLeo
 
-Unofficial personal-use project for looking up English subtitle selections in IINA and saving an explicitly chosen translation to LinguaLeo. The [implementation plan](IINA-LinguaLeo-implementation-plan.md) is the product specification. The Phase 2 package is an offline demo, not an install-tested release or a live dictionary integration.
+An unofficial IINA plugin for looking up English words and phrases in subtitles and saving a chosen translation to LinguaLeo. This is a source-only development preview under the [MIT License](LICENSE). No installable download is published. Demo mode is on by default and does not contact LinguaLeo. The latest UI changes and live saving still need manual verification in stock IINA. See the [implementation plan](IINA-LinguaLeo-implementation-plan.md) for project scope and status.
 
 ## Development
 
@@ -16,7 +16,7 @@ bun run test
 
 Automated tests do not contact LinguaLeo.
 
-## Phase 2 IINA demo
+## IINA plugin
 
 ```sh
 bun run build
@@ -25,9 +25,18 @@ bun run build
 bun run pack
 ```
 
-Restart IINA when convenient and choose **Plugin → Show LinguaLeo demo** in the player, or enable the checkbox in the plugin's preferences. The overlay keeps native subtitles visible. **Sign in to demo** uses fixtures, not real credentials; the sample cue `How are you?` has canned translations. No account save is available. The development archive is `dist/iina-lingualeo-0.0.1.iinaplgz`. To remove the development link, use `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` and restart when convenient.
+If you already linked this checkout, rebuilding is enough; do not run `link` again. Restart IINA when convenient and choose **Plugin → Show LinguaLeo overlay**, or enable it in the plugin's Preferences. With live access off (the default), **Sign in to demo** uses fixtures; select `How are you` for canned translations and click a plus to try a simulated save. Click a word, drag across words, or click a word then Shift-click another to select a phrase. Press Escape, click outside the popup, or use Close to clear the highlight and release a pause owned by the plugin. The development archive is `dist/iina-lingualeo-0.0.3.iinaplgz`.
 
-The [IINA integration notes](docs/integration-notes.md) describe the pending player/stream smoke tests and the native HTTP blocker.
+**Replace native primary text subtitles** is off by default. If you enable it, turn off the overlay from IINA's **Plugin** menu before unloading or updating the plugin. IINA does not guarantee a chance to restore native visibility on unload. To remove the development link, then run `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` and restart when convenient.
+
+### Use live lookup
+
+1. Open **IINA Settings → Plugins → IINA LinguaLeo → Preferences**, enable **Enable live LinguaLeo access**, and return to the player. Use only your own account and a provider-permitted sign-in flow.
+2. In the overlay, click **Sign in to LinguaLeo**. Enter credentials only in the separate local sign-in window. Confirm the overlay changes to **Sign out of plugin**.
+3. Click an English word or select a phrase to look it up. Stop if LinguaLeo denies access; do not try to bypass it.
+4. Use **Sign out of plugin** to clear the plugin's in-memory session. IINA follows redirects and may retain native cookies after sign-out. Leave **Live destination word-set ID** unset for read-only use. Once a confirmed destination ID is configured, the plus saves directly without a confirmation dialog. Live IINA writes are not yet verified; use demo mode for the pre-Phase 4 checklist.
+
+See the [pre-Phase 4 player checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina) and [accepted native HTTP risks](docs/native-http-security.md).
 
 ## API proof of concept
 

@@ -12,34 +12,31 @@ export interface NativeHttp {
   ): Promise<unknown>;
 }
 
-interface NativeSafety {
-  readonly blocksRedirects: boolean;
-  readonly isolatesCookies: boolean;
+interface TransportOptions {
+  readonly timeoutMs?: number;
+  readonly allowSave?: boolean;
+  report?(operation: "login" | "lookup" | "save", status: number): void;
 }
-
-// The installed IINA API uses Just's default redirect policy and shared cookie storage.
-const installedSafety: NativeSafety = {
-  blocksRedirects: false,
-  isolatesCookies: false,
-};
 
 export function createIinaTransport(
   http: NativeHttp,
-  safety = installedSafety,
-  timeoutMs = 10_000,
+  { allowSave = false, report, timeoutMs = 10_000 }: TransportOptions = {},
 ): Transport {
   return async (request) => {
-    if (
-      !safety.blocksRedirects ||
-      !safety.isolatesCookies ||
-      request.method !== "POST" ||
-      (request.url !== endpoints.login && request.url !== endpoints.lookup)
-    ) {
+    const operation =
+      request.url === endpoints.login
+        ? "login"
+        : request.url === endpoints.lookup
+          ? "lookup"
+          : allowSave && request.url === endpoints.save
+            ? "save"
+            : undefined;
+    if (request.method !== "POST" || !operation) {
       throw new ApiError("transport-unavailable");
     }
     const data: unknown = JSON.parse(request.body);
     if (!isObject(data)) throw new ApiError("invalid-request");
-    // IINA 1.5.2 passes `data` to Just, which serializes the object for this Content-Type.
+    // IINA serializes this object as JSON; its native redirects and cookie store are outside plugin control.
     const options = { params: {}, headers: { ...request.headers }, data };
     const pending = http
       .post(request.url, options)
@@ -47,12 +44,14 @@ export function createIinaTransport(
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // IINA does not expose task cancellation: this bounds waiting, not the native task.
-      return await Promise.race([
+      const response = await Promise.race([
         pending,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => reject(new ApiError("timeout")), timeoutMs);
         }),
       ]);
+      report?.(operation, response.status);
+      return response;
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }

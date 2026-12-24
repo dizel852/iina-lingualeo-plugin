@@ -1,0 +1,104 @@
+import { expect, test, vi } from "vitest";
+import { selectExpression, subtitleWords } from "../../src/domain/subtitle";
+import { createPlaybackInteraction } from "../../src/main/playback-interaction";
+
+const cue = {
+  id: "1",
+  trackRole: "primary" as const,
+  text: " (Don’t re-enter),\n café 猫! ",
+};
+
+test("words preserve UTF-16 offsets and a phrase preserves the original interior and full context", () => {
+  const words = subtitleWords(cue.text);
+  expect(words.map(({ start, end }) => cue.text.slice(start, end))).toEqual([
+    "Don’t",
+    "re-enter",
+    "café",
+    "猫",
+  ]);
+  expect(selectExpression(cue, 2, 24)).toEqual({
+    cueId: "1",
+    expression: "Don’t re-enter),\n café",
+    context: cue.text,
+    offsets: { start: 2, end: 24 },
+  });
+  expect(selectExpression(cue, 3, 7)).toBeUndefined();
+  expect(selectExpression(cue, 2, 2)).toBeUndefined();
+  expect(
+    selectExpression({ ...cue, text: "x".repeat(201) }, 0, 201),
+  ).toBeUndefined();
+});
+
+function player(paused = false, visible = true) {
+  const pause = vi.fn(() => {
+    paused = true;
+  });
+  const resume = vi.fn(() => {
+    paused = false;
+  });
+  const setPrimaryVisible = vi.fn((value: boolean) => {
+    visible = value;
+  });
+  const interaction = createPlaybackInteraction({
+    pause,
+    resume,
+    setPrimaryVisible,
+    isPaused: () => paused,
+    isPrimaryVisible: () => visible,
+  });
+  return {
+    interaction,
+    pause,
+    resume,
+    setPrimaryVisible,
+    userPlaying: () => {
+      paused = false;
+      interaction.pauseChanged();
+    },
+    userShowsPrimary: () => {
+      visible = true;
+      interaction.primaryVisibilityChanged();
+    },
+  };
+}
+
+test("only an owned pause can be resumed; seek/file and a user resume invalidate ownership", () => {
+  const playing = player();
+  const { interaction, pause, resume } = playing;
+  interaction.beginLookup();
+  interaction.pauseChanged();
+  interaction.beginLookup();
+  interaction.closeLookup();
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(resume).toHaveBeenCalledTimes(1);
+  interaction.beginLookup();
+  playing.userPlaying();
+  interaction.closeLookup();
+  interaction.beginLookup();
+  interaction.invalidatePause();
+  interaction.closeLookup();
+  expect(resume).toHaveBeenCalledTimes(1);
+  const alreadyPaused = player(true);
+  alreadyPaused.interaction.beginLookup();
+  alreadyPaused.interaction.closeLookup();
+  expect(alreadyPaused.pause).not.toHaveBeenCalled();
+  expect(alreadyPaused.resume).not.toHaveBeenCalled();
+});
+
+test("restores only owned primary visibility and respects an external visibility change", () => {
+  const { interaction, setPrimaryVisible, userShowsPrimary } = player();
+  interaction.cueRendered();
+  expect(setPrimaryVisible.mock.calls).toEqual([[false]]);
+  interaction.restorePrimary();
+  expect(setPrimaryVisible.mock.calls).toEqual([[false], [true]]);
+  interaction.cueRendered();
+  userShowsPrimary();
+  interaction.restorePrimary();
+  expect(interaction.canRender()).toBe(false);
+  expect(setPrimaryVisible.mock.calls).toEqual([[false], [true], [false]]);
+  const hidden = player(false, false);
+  expect(hidden.interaction.canRender()).toBe(false);
+  hidden.interaction.cueRendered();
+  hidden.interaction.restorePrimary();
+  expect(hidden.setPrimaryVisible).not.toHaveBeenCalled();
+});

@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+    <title>LinguaLeo sign-in</title>
+    <script defer src="./login.js"></script>
+  </head>
+  <body>
+    <h1>Sign in to LinguaLeo</h1>
+    <p>This local window sends your credentials to the plugin, which signs in using IINA’s HTTPS API. IINA follows redirects and may retain native cookies after plugin sign-out.</p>
+    <form id="login" autocomplete="off">
+      <p><label>Email <input id="email" type="email" required maxlength="254" autocomplete="off"></label></p>
+      <p><label>Password <input id="password" type="password" required maxlength="1024" autocomplete="off"></label></p>
+      <button id="submit" type="submit" disabled>Sign in</button>
+      <button id="cancel" type="button">Cancel</button>
+    </form>
+  </body>
+</html>

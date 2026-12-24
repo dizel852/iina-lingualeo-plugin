@@ -1,12 +1,18 @@
 {
   "name": "IINA LinguaLeo",
-  "version": "0.0.1",
+  "version": "0.0.3",
   "identifier": "local.iina.lingualeo",
   "author": { "name": "IINA LinguaLeo contributors" },
-  "description": "Offline Phase 2 demo for subtitle lookup. Does not access your LinguaLeo account.",
+  "description": "Interactive primary subtitles with offline demo and optional LinguaLeo lookup and vocabulary saving.",
   "entry": "main.js",
   "preferencesPage": "preferences.html",
-  "preferenceDefaults": { "enabled": false },
-  "permissions": ["video-overlay"],
+  "preferenceDefaults": {
+    "enabled": false,
+    "liveLookup": false,
+    "pauseOnLookup": true,
+    "replacePrimary": false,
+    "wordSetId": 0
+  },
+  "permissions": ["video-overlay", "network-request"],
   "allowedDomains": ["lingualeo.com", "api.lingualeo.com"]
 }

@@ -1,53 +1,76 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import { App } from "../../src/overlay/App";
+import type { LookupView } from "../../src/shared/bridge";
 
 const cue = {
   id: "1",
   text: "<b>How are you?</b>\nDon’t give up.",
   trackRole: "primary" as const,
 };
+const selection = { cueId: "1", start: 3, end: 14 };
 
-test("renders cue text literally and keeps lookup unavailable until demo sign-in", () => {
-  const html = renderToStaticMarkup(
-    <App
-      cue={cue}
-      session="signed-out"
-      lookup={{ type: "idle" }}
-      send={vi.fn()}
-    />,
+function render(lookup: LookupView) {
+  return renderToStaticMarkup(
+    <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />,
   );
-  expect(html).toContain("&lt;b&gt;How are you?&lt;/b&gt;\nDon’t give up.");
-  expect(html).toContain('disabled="">Look up cue</button>');
-  expect(html).toContain("No account is accessed or modified.");
+}
+
+test("renders literal punctuation and accessible word buttons, not HTML", () => {
+  const html = render({ type: "idle" });
+  expect(html).toContain("&lt;");
+  expect(html).not.toContain("<b>");
+  expect(html).toContain('data-word="4" aria-pressed="false"');
+  expect(html).toContain(">How</button>");
+  expect(html).toContain(">Don’t</button>");
+  expect(html).not.toContain('class="word selected"');
 });
 
-test.each([
-  [{ type: "loading" } as const, "Looking up…"],
-  [
-    { type: "error", message: "Demo lookup failed." } as const,
-    "Demo lookup failed.",
-  ],
-  [
-    { type: "result", expression: "How are you?", candidates: [] } as const,
-    "No demo translations.",
-  ],
-  [
-    {
-      type: "result",
-      expression: "How are you?",
-      candidates: [{ id: "1", text: "Как дела?" }],
-    } as const,
-    "Как дела?",
-  ],
-])(
-  "renders the read-only lookup feedback in an accessible status region",
-  (lookup, text) => {
-    const html = renderToStaticMarkup(
-      <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />,
-    );
-    expect(html).toContain('role="status"');
-    expect(html).toContain(text);
-    expect(html).not.toContain("Add to LinguaLeo");
-  },
-);
+test("loading highlights the selected words and both intervening spaces", () => {
+  const html = render({
+    type: "loading",
+    expression: "How are you",
+    selection,
+  });
+  expect(html.match(/class="word selected"/g)).toHaveLength(3);
+  expect(html.match(/class="selected"> <\/span>/g)).toHaveLength(2);
+  expect(html).toContain('role="status"');
+  expect(html).toContain('aria-label="Close translation"');
+});
+
+test("each translation has its own save control, progress and saved state", () => {
+  const lookup = {
+    type: "result",
+    expression: "How are you",
+    context: cue.text,
+    lookupId: 2,
+    transcription: "haʊ ɑː juː",
+    selection,
+    candidates: [
+      { id: "0", text: "Как дела?" },
+      { id: "1", text: "Как поживаете?", save: { state: "saved" } },
+    ],
+  } as const;
+  expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
+  expect(render(lookup)).toContain('aria-label="Save in demo: Как дела?"');
+  expect(render(lookup)).toContain('aria-label="Demo saved: Как поживаете?"');
+  expect(
+    render({
+      ...lookup,
+      saving: true,
+      candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }],
+    }),
+  ).toContain('class="spinner"');
+  expect(
+    render({
+      ...lookup,
+      candidates: [
+        {
+          id: "0",
+          text: "Как дела?",
+          save: { state: "unknown", message: "Check your vocabulary." },
+        },
+      ],
+    }),
+  ).toContain('role="status">Как дела?: Check your vocabulary.');
+});

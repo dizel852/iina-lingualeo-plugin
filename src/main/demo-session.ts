@@ -10,6 +10,11 @@ export function createDemoSession() {
       async post(url, { data }) {
         if (url === endpoints.login)
           return { statusCode: 200, text: JSON.stringify(fixtures.login) };
+        if (url === endpoints.save)
+          return {
+            statusCode: 200,
+            text: JSON.stringify({ status: "ok", data: [{ status: "ok" }] }),
+          };
         const payload = data.data;
         const text: unknown =
           payload &&
@@ -24,7 +29,7 @@ export function createDemoSession() {
         return { statusCode: 200, text: JSON.stringify(body) };
       },
     },
-    { blocksRedirects: true, isolatesCookies: true },
+    { allowSave: true },
   );
   const client = createLinguaLeoClient(transport, () => 1_900_000_000_000);
   return {
@@ -33,6 +38,7 @@ export function createDemoSession() {
       await client.authenticate("demo@example.invalid", "synthetic-password");
     },
     signOut: client.signOut,
+    add: client.add,
     lookup: (expression: string) =>
       client.lookup(expression, { source: "en", target: "ru" }),
   };

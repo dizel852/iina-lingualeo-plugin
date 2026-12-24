@@ -27,7 +27,7 @@ The core risk is the unofficial LinguaLeo API, not the React UI. Validate networ
 4. User clicks a word, or selects a phrase such as “give up”, “would have been”, or “how are you”.
 5. Playback pauses if configured and was playing. The plugin captures the selected text and the complete subtitle cue at the time of selection.
 6. A compact overlay displays the selected expression, transcription (when present), and available translations. The user chooses a specific translation, not simply the first translation.
-7. User clicks Add to LinguaLeo. The plugin makes the vocabulary request once and shows success only after a validated server response.
+7. User clicks the green plus beside the desired translation. The plugin submits that translation directly to the configured set and changes the icon to a green check only after a validated response. There is no global Add button or confirmation dialog.
 8. User dismisses the popup with Escape, outside click, or an explicit close control. Playback resumes only if the plugin paused it and the user has not intentionally changed playback state.
 9. The selected item remains in the user's LinguaLeo account independently of IINA.
 
@@ -39,7 +39,7 @@ The core risk is the unofficial LinguaLeo API, not the React UI. Validate networ
 - Treat bitmap subtitles and inaccessible/hardcoded subtitles as unsupported. Avoid hiding native subtitles when interactive rendering cannot be prepared.
 - Support single words, contractions, hyphenated words, and selection of multiple words. Preserve apostrophes, capitalization, punctuation as appropriate, Unicode and line breaks. Avoid converting idioms into arbitrary individual words.
 - Start with minimum source language `en` and target language `ru` (the observed API pair), with settings to choose a target language once validated. Ukrainian `uk` is a desirable option, not a confirmed API contract.
-- Include a user-editable destination word-set ID initially set to 3; identify this as the observed “Слова из интернета” set in the user's account, not a universal default ID.
+- Keep live saving disabled until the user configures a known positive destination word-set ID for their account. ID `3` is used by the offline demo, not as a live default.
 - Show translation loading, empty results, API failure, expired login, unavailable subtitles, duplicate/uncertain write and success states. The movie must remain playable when the service is unavailable.
 - Use an original, unobtrusive UI matching macOS/IINA conventions, not a visual copy of LinguaLeo. High contrast, multiline text, keyboard-accessible controls, light/dark compatibility, and fullscreen/resizing support.
 - Offer lookup and saving via explicit interaction only. Do not translate every cue automatically, send the movie URL/title or entire transcript, or bulk-add words.
@@ -52,7 +52,7 @@ Automatic translation of the entire video; subtitle downloading or generation; O
 
 Use TypeScript throughout, React for the interactive WebView, Bun for dependency management and scripts, Vite for bundling, Biome for formatting/linting and Vitest for deterministic unit and integration tests. Use the currently installed IINA CLI/template and official `iina-plugin-definition` types. Keep dependencies minimal; use a small runtime validation library such as Zod if it materially simplifies wire-response parsing. Pin dependencies and commit the lockfile.
 
-Prefer one plugin with separate build entrypoints. No always-running Node/Bun backend should be needed at runtime; Bun is for development and API proof of concept only.
+Use one standalone plugin with separate build entrypoints on official, unmodified IINA releases. No companion service, IINA source changes, or upstream API changes are required. Bun is for development and API proof of concept only.
 
 ```text
 Lampa → TorrServer (HTTP) → IINA / mpv
@@ -195,7 +195,9 @@ Access-Control-Allow-Methods: GET, PUT, POST, DELETE, PATCH, OPTIONS
 Vary: Origin
 ```
 
-Browser/WebView fetches are subject to CORS. The native `iina.http` API is not browser fetch, but the server may enforce its own origin/CSRF/session requirements. Use a native transport for legitimate, permitted requests; native transport does not grant extra authorization. Verify actual support for cookies, response headers, cookie lifetime, request encoding and session isolation in both Bun and IINA. Do not build a generic local proxy to defeat protections.
+Browser/WebView fetches are subject to CORS. The native `iina.http` API is not browser fetch, but the server may enforce its own origin/CSRF/session requirements. Use stock IINA's native transport for legitimate, permitted requests; it does not grant extra authorization. Verify cookie handling, exposed response metadata, and request encoding in each runtime. Do not build a proxy to defeat protections.
+
+**Accepted MVP risks on IINA 1.5.2 (project owner):** Native HTTP automatically follows redirects, uses shared native cookie storage, and provides no way for a plugin to guarantee complete native cookie removal on sign-out. Validate the initial request against exact HTTPS endpoints; do not claim that the plugin validates redirect hops. Keep plugin-managed session state in memory and clear it on sign-out, but disclose that native cookies may remain. These limitations do not block the MVP or require a companion service or a changed IINA build.
 
 ### 4.2 Lookup translations (read-only)
 
@@ -377,9 +379,9 @@ A confirmed save must satisfy HTTP success, validated root status `ok`, a matchi
 ## 5. Authentication, privacy and operational safety
 
 - First prototype: interactive local login/test session only. Prefer the provider's official supported authorization mechanism if available. If direct login is permitted, collect credentials in a local password prompt or local plugin sign-in form, pass through the trusted main process, and discard the password immediately after authentication. Do not place a password in command-line arguments, shell history, preferences, build-time variables, URL parameters, source code or logs.
-- Use in-memory session storage for the MVP. This means sign-in may be required on IINA restart; multiple player windows may need session coordination. A later version may implement an audited macOS Keychain mechanism behind a credential-store interface, without plaintext fallback. Do not assume plugin preferences are encrypted. Non-sensitive settings such as target language, pause-on-lookup, enabled flag and word-set ID can use preferences.
+- Use in-memory storage for plugin-managed session state and clear it on sign-out. Native HTTP cookies are not under plugin control, may persist, and are not guaranteed to be removed on sign-out. Disclose this in the sign-in flow. Plugin sign-in may be required on restart; multiple player windows may need session coordination. A later version may implement an audited macOS Keychain mechanism behind a credential-store interface, without plaintext fallback. Do not assume plugin preferences are encrypted. Non-sensitive settings such as target language, pause-on-lookup, enabled flag and word-set ID can use preferences.
 - Validate and minimize bridge messages. Render subtitle text as text (React escaping); no raw/dangerous HTML from subtitles, API errors or external responses. Keep tokens in trusted context. Do not include credentials in exception messages or debug logs.
-- Allow network requests only to exact required LinguaLeo hosts in `Info.json` (initially lingualeo.com and api.lingualeo.com). Add exact CDN hosts only for optional verified features. Declare least required permissions: video-overlay, network-request, optionally show-osd. Verify current manifest schema; avoid file-system permission unless needed for a separately reviewed feature.
+- Allow only exact required LinguaLeo hosts in `Info.json` (initially lingualeo.com and api.lingualeo.com) and validate the initial URL against exact HTTPS routes in main. Native redirect destinations are outside the plugin's control, as noted above. Add exact CDN hosts only for optional verified features. Declare least required permissions: video-overlay, network-request, optionally show-osd. Verify current manifest schema; avoid file-system permission unless needed for a separately reviewed feature.
 - Use HTTPS with normal certificate verification. No global TLS relaxation. Respect service rate limits and terms. Handle 401/403 and authentication application errors with a clear sign-in/blocked state, not repeated login attempts; handle 429 with backoff/user feedback. Use bounded timeouts and ignore stale lookup results. If IINA does not expose cancellation, use request sequence IDs and do not mistake ignoring a result for aborting it.
 - Lookup only after explicit selection. A small, bounded, session-local lookup cache is acceptable; never cache credentials or retain watch history. Clear it on sign-out or account change. No telemetry or automatic submission of captions. Context sent for saving should be visible to the user.
 - Sanitized logging: operation name, duration, status code, category of failure. Never record headers, cookies, access/refresh tokens, password, whole response containing auth, or movie/stream URLs.
@@ -433,7 +435,7 @@ Use `iina.overlay.loadFile` (verify current API name), package-local HTML and th
 
 Define discriminated message schemas; sample message vocabulary:
 
-- UI → main: overlay-ready, select-expression (cue ID + selection offsets/text), save-translation (lookup ID + candidate ID or explicit edited translation), close-lookup, toggle-enabled.
+- UI → main: overlay-ready, select-expression (cue ID + UTF-16 offsets), save-translation (lookup ID + candidate ID), close-lookup. Main resolves the original expression and candidate text; the overlay cannot supply save text or a destination.
 - main → UI: cue-updated, plugin-state, lookup-loading, lookup-result, lookup-error, save-pending, save-result.
 - Preferences → main: validated non-sensitive settings changes; local sign-in via a dedicated trusted path, never by shipping session credentials to the overlay.
 
@@ -441,10 +443,10 @@ Every lookup has a monotonically increasing request ID paired to a media generat
 
 React UI components:
 
-- SubtitleOverlay: render safe text, word tokens and natural line wrapping; allow click and drag selection. Use position near native primary subtitles; test fullscreen, letterboxing, aspect changes, keyboard focus and contrast.
-- TranslationPopover: expression, transcription, available translations, optional short definition/context from API, explicit candidate selection, optional edited translation, context preview, add button, close.
-- Status feedback: accessible loading, success, error, login required, unknown save result; no decorative badges or duplicated copy. Disable Add while saving. Preserve the selected candidate's identity even when translations have identical display text.
-- Escape dismisses lookup; mouse/keyboard interactions should not conflict with IINA. Expose a menu item or keyboard shortcut to enable/disable via verified IINA input/menu APIs.
+- Subtitle overlay: one continuous translucent background per cue without word boxes. Preserve ordinary text spacing, punctuation and multiline wrapping. Click one word, drag in either direction, or Shift-click an endpoint; blue rectangles cover the selected words and intervening text. Send one lookup for the exact captured text, including edge punctuation when selecting the whole multiword cue (up to 200 UTF-16 units).
+- Translation popup: anchor above the highlighted selection when space permits. Clamp to the WebView and choose a short or alternate placement when needed, reserving the usual upper and lower subtitle areas since IINA does not expose native subtitle bounds. Reposition on window/fullscreen resize. If playback advances to a new cue, keep the previous expression highlighted in the popup header without hiding the new cue.
+- Popup appearance: charcoal background, rounded corners, padding and subtle shadow; prominent expression, muted phonetics if provided, divider and vertically stacked, wrapping translations. Scroll the list when it does not fit. Each row has a green outlined plus, fixed-size spinner while pending, and green check only when confirmed. Failures have accessible feedback without moving rows; unknown outcomes require checking the vocabulary instead of retrying automatically. Only one save can be in flight.
+- Dismiss via Escape, outside click or Close; clear the selection and preserve pause ownership. Keep keyboard access to word and save buttons, and ordinary player controls usable.
 - Settings page: plugin enabled, pause-on-lookup (default true), source/target language, destination word-set ID, sign-in/sign-out and session status. Validate values. Show only actual capabilities; if Ukrainian, context saving, image-less saves or membership indicators are unverified, do not promise them.
 
 ## 7. Ordered implementation phases and completion gates
@@ -471,14 +473,18 @@ React UI components:
 
 ### Phase 2 — minimal IINA plugin, local connection
 
+**Completed:** the owner verified native authentication, real lookup, primary cue extraction/rendering, and TorrServer playback on stock IINA. See [integration notes](docs/integration-notes.md) for the exact reported scope.
+
 1. Scaffold Info.json and main entry; pack and link a minimal plugin. Establish message round-trip from a simple overlay.
 2. Display actual subtitle text in a temporary minimal overlay/sidebar without hiding native subtitles. Test a local video and an authorized TorrServer stream.
-3. Implement IINA native HTTP adapter matching Phase 1 contracts; verify the exact HTTP options/serialization and cookie session behavior from official API and actual runtime.
-4. Connect lookup to a basic UI with mock fixtures first, then a read-only authenticated request with user participation. Add sign-in/sign-out behavior and non-secret preferences.
+3. Use stock IINA's native HTTP adapter with the Phase 1 client; verify request options/serialization and authenticated cookie handling. The accepted native redirect and cookie-store limits are not blockers.
+4. Connect lookup to a basic UI with mock fixtures first, then verify one authenticated, read-only lookup with user participation. Use a dedicated local sign-in window separate from the video overlay. Sign-out clears plugin-managed state only.
 
-**Gate:** local dev plugin loads; bridge operates; live primary text appears for embedded/external SRT and TorrServer stream; native IINA HTTP read-only lookup works or documented blocker. No repeated live writes.
+**Gate:** local dev plugin loads; bridge operates; live primary text appears for embedded/external SRT and TorrServer stream; native IINA authentication and read-only lookup are verified with the account owner. Record genuine service or runtime blockers if either fails; do not advance to Phase 3 until the live gate passes. No vocabulary writes in Phase 2.
 
 ### Phase 3 — stable interactive dual-subtitle experience
+
+**Baseline verified:** the owner reported all tested Phase 3 behavior working. The subsequent [pre-Phase 4 UI/UX checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina) remains to be run on stock IINA. Native primary replacement stays opt-in because IINA 1.5.2 provides no JS callback for forced plugin unload; disable from the player menu before unloading.
 
 1. Implement cue source, lifecycle, token selection, phrase selection and pause ownership.
 2. Build React subtitle overlay with ready handshake, native primary visibility restoration, untouched secondary track, disable control.
@@ -487,12 +493,11 @@ React UI components:
 
 **Gate:** movie controls remain usable; overlay replaces only supported primary subtitle rendering; dual subtitles remain visible; disabling restores prior behavior; no stale popup or playback side effects. No remote mutation needed.
 
-### Phase 4 — save flow
+### Phase 4 — live save verification
 
-1. Wire chosen candidate to validated SetWords payload; use proven context/pic semantics, target set preference and explicit save click.
-2. Implement in-flight deduplication, success/failure/unknown outcome handling. No automatic retries of writes. Handle expired session without replaying a write silently after sign-in.
-3. With explicit approval, test one real save from IINA on a new user-chosen expression. User verifies exact word/translation/set in official vocabulary.
-4. Add accurate in-session saved markers. Only implement pre-existing membership indicators if server semantics are verified; distinguish unknown membership.
+The pre-Phase 4 UI/UX update implements direct per-row saving, in-flight deduplication, and confirmed/rejected/unknown feedback. The offline demo exercises the flow without network access. Live saving requires a configured destination, uses empty `ctx` and `pic` (the validated probe values), and has not been tested from stock IINA. There are no automatic retries or claims about pre-existing membership.
+
+After the UI acceptance gate, obtain explicit approval for one new expression, specific translation, and destination. Test one real save from stock IINA and have the owner verify the entry in the official vocabulary.
 
 **Gate:** user can select English expression while playing, see real translations, add selected translation once, and verify it appears in their actual LinguaLeo dictionary. Existing native subtitle playback is not broken. Failed/unknown writes are never presented as confirmed.
 
@@ -520,21 +525,22 @@ React UI components:
 
 ### 8.2 Manual matrix (record actual results)
 
-| Scenario                                                | Expected result                                                              |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Authorized local MKV/movie with embedded text subtitles | Current English text clickable                                               |
-| Authorized TorrServer HTTP stream launched by Lampa     | Same overlay behavior; no full-file download or URL sent to LinguaLeo        |
-| External SRT + secondary native subtitles               | English overlay and native second track both visible                         |
-| No text cue / bitmap-only subtitles                     | Native rendering retained; explanatory status when appropriate               |
-| Click a word / select a phrase                          | Correct lookup text and captured cue                                         |
-| Playback playing / already paused                       | Resume only for a pause owned by plugin                                      |
-| Select two words rapidly / seek / change file           | Stale results ignored                                                        |
-| Fullscreen / resize / click player controls             | Usable player controls and readable overlay                                  |
-| Disable / unload / plugin error                         | Restore native subtitle behavior; no leaked polling                          |
-| Sign-out / invalid session / network failure            | Clear sign-in/error state; no silent replay                                  |
-| Add a single user-approved word                         | Correct entry in official vocabulary; confirmed only from validated response |
-| Double-click Add / disconnect after submission          | One in-flight save; unknown result handled honestly                          |
-| Pack and install release                                | Fresh install works without development server                               |
+| Scenario                                                | Expected result                                                                                                                    |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Authorized local MKV/movie with embedded text subtitles | Current English text clickable                                                                                                     |
+| Authorized TorrServer HTTP stream launched by Lampa     | Same overlay behavior; no full-file download or URL sent to LinguaLeo                                                              |
+| External SRT + secondary native subtitles               | English overlay and native second track both visible                                                                               |
+| No text cue / bitmap-only subtitles                     | Native rendering retained; explanatory status when appropriate                                                                     |
+| Click a word / drag / Shift-click                       | Blue highlight includes phrase spaces; one exact lookup; selection clears on dismissal                                             |
+| Multiline cue without interaction                       | Continuous translucent background; native-looking spacing/wrapping and punctuation                                                 |
+| Playback playing / already paused                       | Resume only for a pause owned by plugin                                                                                            |
+| Select two words rapidly / seek / change file           | Stale results ignored                                                                                                              |
+| Fullscreen / resize / selection at window edge          | Popup follows the selection without clipping or obscuring either subtitle when avoidable; long list scrolls; controls still usable |
+| Disable / unload / plugin error                         | Restore native subtitle behavior; no leaked polling                                                                                |
+| Sign-out / invalid session / network failure            | Clear sign-in/error state; no silent replay                                                                                        |
+| Add a single user-approved word                         | Correct entry in official vocabulary; confirmed only from validated response                                                       |
+| Double-click a plus / disconnect after submission       | Same-size plus/spinner/check, one request only; error stays visible and unknown outcome is not retried                             |
+| Pack and install release                                | Fresh install works without development server                                                                                     |
 
 ### 8.3 Quality commands
 

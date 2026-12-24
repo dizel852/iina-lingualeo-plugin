@@ -30,4 +30,8 @@ The owner supplied a result summary, not a sanitized matching request/response c
 
 ## Phase 2 — IINA transport
 
-See [integration notes](integration-notes.md) for native HTTP compatibility, the credential-handling blocker, and the runtime test matrix. Phase 1 success does not verify IINA's transport. No additional live write is authorized by the Phase 1 verification.
+See [integration notes](integration-notes.md) for native HTTP compatibility and the runtime test matrix, and the [security assessment](native-http-security.md) for the native redirect and cookie risks accepted by the owner. The account owner subsequently confirmed successful native authentication and real read-only translation lookup on stock IINA. No HTTP codes or sanitized captures were supplied for that run. No account write was performed from IINA.
+
+## Pre-Phase 4 save UI (not yet live-verified)
+
+The IINA client sends only the exact selected expression, the chosen candidate text, and the account owner’s configured destination, with empty `ctx` and `pic` as in the successful Bun probe. Offline demo writes are synthetic. Live saving is disabled without a destination ID. A confirmed result is not a membership probe, and an uncertain response must be checked in the official vocabulary before any retry.

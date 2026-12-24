@@ -1,20 +1,47 @@
+import { createLinguaLeoClient } from "../lingualeo/client";
 import {
   encodeMainMessage,
   overlayInput,
   overlayOutput,
+  parseOverlayMessage,
 } from "../shared/bridge";
 import { createDemoSession } from "./demo-session";
+import { createIinaTransport } from "./iina-transport";
+import { createLiveSession } from "./live-session";
+import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
+import { createPlaybackInteraction } from "./playback-interaction";
 import { readPrimarySample } from "./subtitle-source";
 
 const { core, event, mpv, overlay, menu, preferences } = iina;
+const demo = createDemoSession();
+const live = createLiveSession(
+  createLinguaLeoClient(
+    createIinaTransport(iina.http, {
+      allowSave: true,
+      report: (operation, status) =>
+        iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`),
+    }),
+  ),
+  createLoginPrompt(iina.standaloneWindow),
+);
+const playback = createPlaybackInteraction({
+  isPaused: () => mpv.getFlag("pause"),
+  pause: () => core.pause(),
+  resume: () => {
+    if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
+  },
+  isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
+  setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible),
+});
 const controller = createOverlayController({
   readCue: () => readPrimarySample(mpv),
   send: (message) =>
     overlay.postMessage(overlayOutput, encodeMainMessage(message)),
-  rendered: () =>
-    iina.console.log("Phase 2: React rendered a primary cue from mpv."),
-  client: createDemoSession(),
+  playback,
+  pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
+  wordSetId: () => preferences.get("wordSetId"),
+  client: demo,
 });
 
 let enabled = false;
@@ -42,21 +69,45 @@ function sync() {
   }
   if (windowOpen && controller.canPoll()) {
     // IINA attaches generic mpv observations as doubles, not sub-text strings.
-    if (polling === undefined) polling = setInterval(controller.poll, 125);
+    if (polling === undefined) polling = setInterval(poll, 125);
   } else if (polling !== undefined) {
     clearInterval(polling);
     polling = undefined;
   }
 }
 
+function stopOverlay() {
+  controller.setEnabled(false);
+  enabled = false;
+  toggle.selected = false;
+  preferences.set("enabled", false);
+  preferences.sync();
+  sync();
+  surface = "unloaded";
+  iina.console.log("LinguaLeo overlay stopped after an unexpected error.");
+}
+
+function poll() {
+  try {
+    controller.poll();
+  } catch {
+    stopOverlay();
+  }
+}
+
 function readPreference() {
   enabled = preferences.get("enabled") === true;
+  const liveLookup = preferences.get("liveLookup") === true;
+  controller.setClient(liveLookup ? live : demo, liveLookup ? "live" : "demo");
   toggle.selected = enabled;
-  controller.setEnabled(enabled);
+  if (!enabled) controller.setEnabled(false);
+  // shortcut: opt-in replacement until IINA exposes a plugin unload callback for restoring visibility.
+  controller.setReplacePrimary(preferences.get("replacePrimary") === true);
+  if (enabled) controller.setEnabled(true);
   sync();
 }
 
-const toggle = menu.item("Show LinguaLeo demo", () => {
+const toggle = menu.item("Show LinguaLeo overlay", () => {
   preferences.set("enabled", !enabled);
   preferences.sync();
   readPreference();
@@ -76,7 +127,8 @@ event.on("iina.plugin-overlay-loaded", () => {
   surface = "loaded";
   // loadFile() clears previous native listeners and the API rejects registration before load.
   overlay.onMessage(overlayInput, (payload: unknown) => {
-    void controller.receive(payload).then(sync);
+    if (parseOverlayMessage(payload)?.type === "overlay-failed") stopOverlay();
+    else void controller.receive(payload).then(sync, stopOverlay);
   });
   controller.overlayLoaded();
   sync();
@@ -94,6 +146,9 @@ function endMedia() {
 }
 event.on("iina.file-started", endMedia);
 event.on("mpv.end-file", endMedia);
+event.on("mpv.pause.changed", playback.pauseChanged);
+event.on("mpv.sub-visibility.changed", poll);
+event.on("mpv.sid.changed", poll);
 event.on("mpv.seek", () => {
   controller.seekStarted();
   sync();
@@ -113,4 +168,4 @@ if (core.window.loaded) {
   if (!core.status.idle) controller.mediaLoaded();
 }
 readPreference();
-iina.console.log("Phase 2: LinguaLeo demo loaded (no account access).");
+iina.console.log("LinguaLeo overlay loaded.");

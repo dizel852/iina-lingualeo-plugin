@@ -2,26 +2,62 @@ import type { SubtitleCue } from "../domain/subtitle";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
-export const maxLookupLength = 200;
+
+export type LookupMode = "demo" | "live";
 
 export type OverlayMessage =
-  | { type: "ready" | "sign-in" | "sign-out" }
-  | { type: "lookup" | "rendered"; cueId: string };
+  | {
+      type:
+        | "ready"
+        | "sign-in"
+        | "sign-out"
+        | "close-lookup"
+        | "overlay-failed";
+    }
+  | { type: "rendered"; cueId: string }
+  | ({ type: "select-expression" } & CueRange)
+  | { type: "save-translation"; lookupId: number; candidateId: string };
+
+export interface CueRange {
+  cueId: string;
+  start: number;
+  end: number;
+}
+
+export type CandidateSave =
+  | { state: "saving" | "saved" }
+  | { state: "rejected" | "unknown"; message: string };
 
 export type LookupView =
-  | { type: "idle" | "loading" }
-  | { type: "error"; message: string }
+  | { type: "idle" }
+  | { type: "loading"; expression: string; selection: CueRange }
+  | {
+      type: "error";
+      message: string;
+      expression?: string;
+      selection?: CueRange;
+    }
   | {
       type: "result";
+      lookupId: number;
       expression: string;
+      context: string;
       transcription?: string;
-      candidates: readonly { id: string; text: string }[];
+      selection: CueRange;
+      saveUnavailable?: true;
+      saving?: true;
+      candidates: readonly { id: string; text: string; save?: CandidateSave }[];
     };
 
 export type MainMessage =
   | { type: "hello" }
   | { type: "cue"; cue: SubtitleCue | null }
-  | { type: "session"; state: "signed-out" | "signing-in" | "signed-in" }
+  | { type: "presentation"; replacePrimary: boolean }
+  | {
+      type: "session";
+      mode: LookupMode;
+      state: "signed-out" | "signing-in" | "signed-in";
+    }
   | { type: "lookup"; state: LookupView };
 
 export interface WebViewBridge {
@@ -37,19 +73,50 @@ export function parseOverlayMessage(
   value: unknown,
 ): OverlayMessage | undefined {
   if (!record(value)) return;
-  const { type, cueId } = value;
+  const { type, cueId, lookupId, candidateId } = value;
+  const fields = Object.keys(value).length;
   if (
-    Object.keys(value).length === 1 &&
-    (type === "ready" || type === "sign-in" || type === "sign-out")
+    fields === 1 &&
+    (type === "ready" ||
+      type === "sign-in" ||
+      type === "sign-out" ||
+      type === "close-lookup" ||
+      type === "overlay-failed")
   )
     return { type };
   if (
-    Object.keys(value).length === 2 &&
-    (type === "lookup" || type === "rendered") &&
-    typeof cueId === "string" &&
-    /^[1-9][0-9]{0,15}$/.test(cueId)
+    fields === 3 &&
+    type === "save-translation" &&
+    typeof lookupId === "number" &&
+    Number.isSafeInteger(lookupId) &&
+    lookupId > 0 &&
+    typeof candidateId === "string" &&
+    /^[0-9]{1,16}$/.test(candidateId)
   )
+    return { type, lookupId, candidateId };
+  if (fields === 2 && type === "rendered" && isCueId(cueId))
     return { type, cueId };
+  if (fields === 4 && type === "select-expression" && isCueRange(value))
+    return { type, cueId: value.cueId, start: value.start, end: value.end };
+}
+
+function isCueId(value: unknown): value is string {
+  return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value);
+}
+
+function isCueRange(value: unknown): value is CueRange {
+  if (!record(value)) return false;
+  const { cueId, start, end } = value;
+  return (
+    isCueId(cueId) &&
+    typeof start === "number" &&
+    typeof end === "number" &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    end > start &&
+    end <= 8192
+  );
 }
 
 export function encodeMainMessage(message: MainMessage): { encoded: string } {
@@ -63,15 +130,21 @@ export function decodeMainMessage(payload: unknown): MainMessage | undefined {
     const value: unknown = JSON.parse(decodeURIComponent(payload.encoded));
     if (!record(value)) return;
     if (value.type === "hello") return { type: "hello" };
+    if (
+      value.type === "presentation" &&
+      typeof value.replacePrimary === "boolean"
+    )
+      return { type: "presentation", replacePrimary: value.replacePrimary };
     if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
       return { type: "cue", cue: value.cue };
     if (
       value.type === "session" &&
+      (value.mode === "demo" || value.mode === "live") &&
       (value.state === "signed-out" ||
         value.state === "signing-in" ||
         value.state === "signed-in")
     )
-      return { type: "session", state: value.state };
+      return { type: "session", mode: value.mode, state: value.state };
     if (value.type === "lookup" && isLookup(value.state))
       return { type: "lookup", state: value.state };
   } catch {
@@ -90,11 +163,24 @@ function isCue(value: unknown): value is SubtitleCue {
 
 function isLookup(value: unknown): value is LookupView {
   if (!record(value)) return false;
-  if (value.type === "idle" || value.type === "loading") return true;
-  if (value.type === "error") return typeof value.message === "string";
+  if (value.type === "idle") return true;
+  if (value.type === "loading")
+    return typeof value.expression === "string" && isCueRange(value.selection);
+  if (value.type === "error")
+    return (
+      typeof value.message === "string" &&
+      (value.expression === undefined ||
+        typeof value.expression === "string") &&
+      (value.selection === undefined || isCueRange(value.selection))
+    );
   return (
     value.type === "result" &&
+    typeof value.lookupId === "number" &&
+    typeof value.context === "string" &&
     typeof value.expression === "string" &&
+    isCueRange(value.selection) &&
+    (value.saveUnavailable === undefined || value.saveUnavailable === true) &&
+    (value.saving === undefined || value.saving === true) &&
     (value.transcription === undefined ||
       typeof value.transcription === "string") &&
     Array.isArray(value.candidates) &&
@@ -102,7 +188,18 @@ function isLookup(value: unknown): value is LookupView {
       (row: unknown) =>
         record(row) &&
         typeof row.id === "string" &&
-        typeof row.text === "string",
+        typeof row.text === "string" &&
+        (row.save === undefined || isCandidateSave(row.save)),
     )
+  );
+}
+
+function isCandidateSave(value: unknown): value is CandidateSave {
+  return (
+    record(value) &&
+    (value.state === "saving" ||
+      value.state === "saved" ||
+      ((value.state === "rejected" || value.state === "unknown") &&
+        typeof value.message === "string"))
   );
 }

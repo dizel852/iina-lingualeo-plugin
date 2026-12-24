@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
+import type { SubtitleCue } from "../../src/domain/subtitle";
+import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
 import { createOverlayController } from "../../src/main/overlay-controller";
+import { createPlaybackInteraction } from "../../src/main/playback-interaction";
 import {
   decodeMainMessage,
   encodeMainMessage,
@@ -12,8 +15,15 @@ function actualCue(messages: [MainMessage][]) {
   )[0];
 }
 
-function setup() {
-  let sample: { text: string; track: string } | null = null;
+const select = (cue: SubtitleCue | undefined, start: number, end: number) => ({
+  type: "select-expression",
+  cueId: cue?.id,
+  start,
+  end,
+});
+
+function setup(mode: "demo" | "live" = "demo") {
+  let sample: { text: string; track: string; start?: number } | null = null;
   const readCue = vi.fn(() => sample);
   const send = vi.fn<(message: MainMessage) => void>();
   const session = vi.fn((): "signed-in" | "signed-out" => "signed-out");
@@ -24,13 +34,41 @@ function setup() {
       { id: "1", text: "fixture", imageUrl: "private image metadata" },
     ],
   }));
-  const rendered = vi.fn();
+  const add = vi.fn(
+    async (_entry: VocabularyEntry): Promise<SaveResult> => ({
+      state: "confirmed",
+    }),
+  );
+  const wordSetId = vi.fn((): number | undefined => undefined);
+  let paused = false;
+  let visible = true;
+  const pause = vi.fn(() => {
+    paused = true;
+  });
+  const resume = vi.fn(() => {
+    paused = false;
+  });
+  const setPrimaryVisible = vi.fn((value: boolean) => {
+    visible = value;
+  });
+  const playback = createPlaybackInteraction({
+    pause,
+    resume,
+    setPrimaryVisible,
+    isPaused: () => paused,
+    isPrimaryVisible: () => visible,
+  });
   const controller = createOverlayController({
     readCue,
     send,
-    rendered,
-    client: { session, signIn, signOut, lookup },
+    playback,
+    pauseOnLookup: () => true,
+    client: { session, signIn, signOut, lookup, add },
+    wordSetId,
   });
+  if (mode === "live")
+    controller.setClient({ session, signIn, signOut, lookup, add }, mode);
+  controller.setReplacePrimary(true);
   return {
     controller,
     send,
@@ -38,10 +76,14 @@ function setup() {
     signIn,
     signOut,
     lookup,
-    rendered,
+    setPrimaryVisible,
+    pause,
+    resume,
     readCue,
-    useCue: (text: string, track = "1") => {
-      sample = { text, track };
+    add,
+    wordSetId,
+    useCue: (text: string, track = "1", start?: number) => {
+      sample = { text, track, start };
     },
   };
 }
@@ -64,8 +106,15 @@ test("the Swift-to-WebView envelope carries only safe template-literal character
 });
 
 test("only a ready, enabled player emits changed primary cues; stale and arbitrary input cannot trigger lookup", async () => {
-  const { controller, send, lookup, session, useCue, rendered, readCue } =
-    setup();
+  const {
+    controller,
+    send,
+    lookup,
+    session,
+    useCue,
+    setPrimaryVisible,
+    readCue,
+  } = setup();
   useCue("How are you?\nDon’t give up.");
   controller.mediaLoaded();
   controller.poll();
@@ -77,21 +126,22 @@ test("only a ready, enabled player emits changed primary cues; stale and arbitra
   send.mockClear();
   controller.poll();
   expect(send).not.toHaveBeenCalled();
+  expect(setPrimaryVisible).not.toHaveBeenCalled();
   await controller.receive({ type: "rendered", cueId: cue?.id });
-  expect(rendered).toHaveBeenCalledTimes(1);
+  expect(setPrimaryVisible).toHaveBeenCalledExactlyOnceWith(false);
   session.mockReturnValue("signed-in");
   await controller.receive({
-    type: "lookup",
-    cueId: cue?.id,
+    ...select(cue, 0, 3),
     text: "arbitrary text",
   });
   await controller.receive({ type: "save", cueId: cue?.id });
   useCue("New cue");
-  await controller.receive({ type: "lookup", cueId: cue?.id });
+  await controller.receive(select(cue, 0, 3));
   expect(lookup).not.toHaveBeenCalled();
+  expect(setPrimaryVisible).toHaveBeenLastCalledWith(true);
   controller.setEnabled(false);
   await controller.receive({ type: "sign-in" });
-  expect(readCue).toHaveBeenCalledTimes(3);
+  expect(readCue).toHaveBeenCalledTimes(4);
 });
 
 test("demo sign-in and explicitly requested lookup expose renderable fields only", async () => {
@@ -106,13 +156,16 @@ test("demo sign-in and explicitly requested lookup expose renderable fields only
     session.mockReturnValue("signed-in");
   });
   await controller.receive({ type: "sign-in" });
-  await controller.receive({ type: "lookup", cueId: cue?.id });
-  expect(lookup).toHaveBeenCalledExactlyOnceWith("How are you?");
+  await controller.receive(select(cue, 1, 12));
+  expect(lookup).toHaveBeenCalledExactlyOnceWith("How are you");
   expect(send).toHaveBeenCalledWith({
     type: "lookup",
     state: {
       type: "result",
-      expression: "How are you?",
+      lookupId: expect.any(Number),
+      expression: "How are you",
+      context: " How are you? ",
+      selection: { cueId: cue?.id, start: 1, end: 12 },
       transcription: undefined,
       candidates: [{ id: "1", text: "fixture" }],
     },
@@ -121,8 +174,108 @@ test("demo sign-in and explicitly requested lookup expose renderable fields only
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
+test("only the chosen current candidate can save; duplicate clicks and unknown outcomes are blocked", async () => {
+  const { controller, session, useCue, send, add } = setup();
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  session.mockReturnValue("signed-in");
+  await controller.receive(select(actualCue(send.mock.calls), 0, 12));
+  const result = send.mock.lastCall?.[0];
+  if (result?.type !== "lookup" || result.state.type !== "result")
+    throw Error("missing lookup result");
+  const message = {
+    type: "save-translation",
+    lookupId: result.state.lookupId,
+    candidateId: "1",
+  };
+  await controller.receive({ ...message, candidateId: "forged" });
+  await controller.receive({ ...message, lookupId: message.lookupId + 1 });
+  await controller.receive({ ...message, text: "forged" });
+  expect(add).not.toHaveBeenCalled();
+  add.mockResolvedValueOnce({ state: "unknown", reason: "timeout" });
+  await Promise.all([controller.receive(message), controller.receive(message)]);
+  await controller.receive(message);
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "How are you?",
+    translation: "fixture",
+    wordSetId: 3,
+  });
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    type: "lookup",
+    state: {
+      candidates: [
+        {
+          save: { state: "unknown", message: expect.stringContaining("Check") },
+        },
+      ],
+    },
+  });
+});
+
+test("live save requires a configured destination and a late reply cannot reopen a dismissed popup", async () => {
+  const { controller, session, useCue, send, add, wordSetId } = setup("live");
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  session.mockReturnValue("signed-in");
+  const cue = actualCue(send.mock.calls);
+  await controller.receive(select(cue, 0, 12));
+  let result = send.mock.lastCall?.[0];
+  if (result?.type !== "lookup" || result.state.type !== "result")
+    throw Error("missing live result");
+  expect(result.state.saveUnavailable).toBe(true);
+  await controller.receive({
+    type: "save-translation",
+    lookupId: result.state.lookupId,
+    candidateId: "1",
+  });
+  expect(add).not.toHaveBeenCalled();
+
+  wordSetId.mockReturnValue(42);
+  await controller.receive(select(cue, 0, 12));
+  result = send.mock.lastCall?.[0];
+  if (result?.type !== "lookup" || result.state.type !== "result")
+    throw Error("missing live result");
+  let resolve: ((result: SaveResult) => void) | undefined;
+  add.mockImplementationOnce(
+    () =>
+      new Promise((done) => {
+        resolve = done;
+      }),
+  );
+  const pending = controller.receive({
+    type: "save-translation",
+    lookupId: result.state.lookupId,
+    candidateId: "1",
+  });
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    type: "lookup",
+    state: { candidates: [{ save: { state: "saving" } }] },
+  });
+  await controller.receive({ type: "close-lookup" });
+  resolve?.({ state: "confirmed" });
+  await pending;
+  expect(send.mock.lastCall?.[0]).toEqual({
+    type: "lookup",
+    state: { type: "idle" },
+  });
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "How are you?",
+    translation: "fixture",
+    wordSetId: 42,
+  });
+  await controller.receive(select(cue, 0, 12));
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    type: "lookup",
+    state: { candidates: [{ save: { state: "saved" } }] },
+  });
+});
+
 test("seek and file changes empty the cue and invalidate pending lookup results", async () => {
-  const { controller, send, session, lookup, useCue } = setup();
+  const { controller, send, session, lookup, useCue, resume } = setup();
   controller.setEnabled(true);
   controller.mediaLoaded();
   useCue("How are you?");
@@ -137,11 +290,12 @@ test("seek and file changes empty the cue and invalidate pending lookup results"
       resolve = done;
     }),
   );
-  const reply = controller.receive({ type: "lookup", cueId: cue?.id });
+  const reply = controller.receive(select(cue, 0, 11));
   controller.seekStarted();
   controller.poll();
   expect(send).toHaveBeenCalledWith({ type: "cue", cue: null });
   controller.mediaEnded();
+  expect(resume).not.toHaveBeenCalled();
   resolve?.({ candidates: [{ id: "1", text: "stale", imageUrl: "stale" }] });
   await reply;
   expect(send).not.toHaveBeenCalledWith(
@@ -149,4 +303,97 @@ test("seek and file changes empty the cue and invalidate pending lookup results"
       state: expect.objectContaining({ type: "result" }),
     }),
   );
+});
+
+test("rapid reselection and close while pending cannot replace a newer popup or change playback on completion", async () => {
+  const { controller, send, session, lookup, useCue, pause, resume } = setup();
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  session.mockReturnValue("signed-in");
+  const resolvers: Array<(value: Awaited<ReturnType<typeof lookup>>) => void> =
+    [];
+  lookup.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        resolvers.push(resolve);
+      }),
+  );
+  const initial = controller.receive(select(cue, 0, 3));
+  const latest = controller.receive(select(cue, 4, 11));
+  resolvers[0]?.({ candidates: [] });
+  await initial;
+  expect(send.mock.lastCall?.[0]).toEqual({
+    type: "lookup",
+    state: {
+      type: "loading",
+      expression: "are you",
+      selection: { cueId: cue?.id, start: 4, end: 11 },
+    },
+  });
+  await controller.receive({ type: "close-lookup" });
+  resolvers[1]?.({ candidates: [] });
+  await latest;
+  expect(send.mock.lastCall?.[0]).toEqual({
+    type: "lookup",
+    state: { type: "idle" },
+  });
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(resume).toHaveBeenCalledTimes(1);
+});
+
+test("timing distinguishes repeated text and bitmap/no-text falls back to native visibility", async () => {
+  const { controller, send, useCue, setPrimaryVisible } = setup();
+  useCue("Again", "1", 1);
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  const first = actualCue(send.mock.calls);
+  await controller.receive({ type: "rendered", cueId: first?.id });
+  useCue("Again", "1", 2);
+  send.mockClear();
+  controller.poll();
+  const second = actualCue(send.mock.calls);
+  expect(second?.id).not.toBe(first?.id);
+  await controller.receive({ type: "rendered", cueId: first?.id });
+  expect(setPrimaryVisible.mock.calls).toEqual([[false], [true]]);
+  await controller.receive({ type: "rendered", cueId: second?.id });
+  useCue("", "2");
+  controller.poll();
+  expect(send.mock.lastCall?.[0]).toEqual({ type: "cue", cue: null });
+  expect(setPrimaryVisible.mock.calls).toEqual([
+    [false],
+    [true],
+    [false],
+    [true],
+  ]);
+});
+
+test("a lookup keeps its frozen original cue as the same track advances", async () => {
+  const { controller, send, session, lookup, useCue } = setup();
+  useCue("First cue.");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  session.mockReturnValue("signed-in");
+  lookup.mockImplementationOnce(async () => {
+    useCue("Next cue.");
+    controller.poll();
+    return { candidates: [] };
+  });
+  await controller.receive(select(actualCue(send.mock.calls), 0, 5));
+  expect(send.mock.lastCall?.[0]).toEqual({
+    type: "lookup",
+    state: {
+      type: "result",
+      lookupId: expect.any(Number),
+      expression: "First",
+      context: "First cue.",
+      selection: { cueId: "1", start: 0, end: 5 },
+      transcription: undefined,
+      candidates: [],
+    },
+  });
 });

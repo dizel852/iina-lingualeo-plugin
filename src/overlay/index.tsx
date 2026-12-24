@@ -19,8 +19,14 @@ const send = (message: OverlayMessage) =>
 
 function Overlay() {
   const [cue, setCue] = useState<SubtitleCue | null>(null);
-  const [session, setSession] =
-    useState<Extract<MainMessage, { type: "session" }>["state"]>("signed-out");
+  const [replacePrimary, setReplacePrimary] = useState(false);
+  const [session, setSession] = useState<
+    Extract<MainMessage, { type: "session" }>
+  >({
+    type: "session",
+    mode: "demo",
+    state: "signed-out",
+  });
   const [lookup, setLookup] = useState<LookupView>({ type: "idle" });
 
   useEffect(() => {
@@ -28,7 +34,9 @@ function Overlay() {
       const message = decodeMainMessage(payload);
       if (message?.type === "hello") send({ type: "ready" });
       if (message?.type === "cue") setCue(message.cue);
-      if (message?.type === "session") setSession(message.state);
+      if (message?.type === "presentation")
+        setReplacePrimary(message.replacePrimary);
+      if (message?.type === "session") setSession(message);
       if (message?.type === "lookup") setLookup(message.state);
     });
     // Ready also covers a WebView that commits before/after IINA's didFinish event.
@@ -38,8 +46,20 @@ function Overlay() {
     if (cue) send({ type: "rendered", cueId: cue.id });
   }, [cue]);
 
-  return <App cue={cue} session={session} lookup={lookup} send={send} />;
+  return (
+    <App
+      cue={cue}
+      replacePrimary={replacePrimary}
+      session={session.state}
+      mode={session.mode}
+      lookup={lookup}
+      send={send}
+    />
+  );
 }
 
 const root = document.getElementById("root");
-if (root) createRoot(root).render(<Overlay />);
+if (root)
+  createRoot(root, {
+    onUncaughtError: () => send({ type: "overlay-failed" }),
+  }).render(<Overlay />);

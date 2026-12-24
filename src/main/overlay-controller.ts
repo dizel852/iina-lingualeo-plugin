@@ -1,81 +1,169 @@
-import type { SubtitleCue } from "../domain/subtitle";
-import type { LookupResult } from "../lingualeo/contracts";
 import {
-  type MainMessage,
   maxLookupLength,
+  type SubtitleCue,
+  selectExpression,
+  subtitleWords,
+} from "../domain/subtitle";
+import type { SaveResult, VocabularyEntry } from "../domain/vocabulary";
+import type { LookupResult } from "../lingualeo/contracts";
+import { ApiError } from "../lingualeo/transport";
+import {
+  type CandidateSave,
+  type LookupMode,
+  type LookupView,
+  type MainMessage,
+  type OverlayMessage,
   parseOverlayMessage,
 } from "../shared/bridge";
+import type { createPlaybackInteraction } from "./playback-interaction";
 
 export interface PrimarySample {
   readonly track: string;
   readonly text: string;
+  readonly start?: number;
+  readonly end?: number;
+}
+
+interface LookupSession {
+  session(): "signed-out" | "signed-in";
+  signIn(): Promise<void>;
+  signOut(): void;
+  lookup(expression: string): Promise<LookupResult>;
+  add(entry: VocabularyEntry): Promise<SaveResult>;
 }
 
 interface ControllerOptions {
   readCue(): PrimarySample | null;
   send(message: MainMessage): void;
-  rendered(): void;
-  client: {
-    session(): "signed-out" | "signed-in";
-    signIn(): Promise<void>;
-    signOut(): void;
-    lookup(expression: string): Promise<LookupResult>;
+  playback: ReturnType<typeof createPlaybackInteraction>;
+  pauseOnLookup(): boolean;
+  wordSetId(): unknown;
+  client: LookupSession;
+}
+
+function failureMessage(error: unknown, fallback: string): string {
+  if (!(error instanceof ApiError)) return fallback;
+  if (error.code === "sign-in-required")
+    return "Check your sign-in and try again.";
+  if (error.code === "access-blocked")
+    return "LinguaLeo denied access. Check the supported sign-in method before retrying.";
+  if (error.code === "rate-limited")
+    return "LinguaLeo is rate-limiting requests. Wait before trying again.";
+  if (error.code === "timeout") return "LinguaLeo did not respond in time.";
+  return error.status ? `${fallback} (HTTP ${error.status})` : fallback;
+}
+
+function saveFeedback(result: SaveResult): CandidateSave {
+  if (result.state === "confirmed") return { state: "saved" };
+  if (result.state === "unknown")
+    return {
+      state: "unknown",
+      message:
+        "Save could not be confirmed. Check your LinguaLeo vocabulary before retrying.",
+    };
+  return {
+    state: "rejected",
+    message:
+      result.reason === "application"
+        ? "LinguaLeo rejected the save. Check the destination word-set ID."
+        : failureMessage(
+            new ApiError(result.reason),
+            "Couldn’t save this translation. Try again.",
+          ),
   };
 }
+
+type ResultView = Extract<LookupView, { type: "result" }>;
 
 export function createOverlayController({
   readCue,
   send,
-  rendered,
-  client,
+  playback,
+  pauseOnLookup,
+  wordSetId,
+  client: initialClient,
 }: ControllerOptions) {
+  let client = initialClient;
+  let mode: LookupMode = "demo";
   let enabled = false;
   let active = false;
   let ready = false;
   let seeking = false;
   let cue: SubtitleCue | null = null;
   let track: string | null = null;
+  let lastSample: PrimarySample | null = null;
   let cueId = 0;
   let painted = false;
+  let replacePrimary = false;
   let lookupGeneration = 0;
   let authGeneration = 0;
   let signingIn = false;
+  let resultView: ResultView | undefined;
+  let resultSet: number | undefined;
+  let savePending = false;
+  let saveStates = new Map<string, CandidateSave>();
 
   const canPoll = () => enabled && active && ready && !seeking;
   const postSession = () =>
     send({
       type: "session",
+      mode,
       state: signingIn ? "signing-in" : client.session(),
     });
 
   function clearLookup() {
     lookupGeneration += 1;
+    resultView = undefined;
+    playback.closeLookup();
     if (ready) send({ type: "lookup", state: { type: "idle" } });
   }
 
   function clearCue() {
+    playback.restorePrimary();
     track = null;
+    lastSample = null;
     cue = null;
+    painted = false;
     clearLookup();
     if (ready) send({ type: "cue", cue: null });
   }
 
   function poll() {
     if (!canPoll()) return;
-    const sample = readCue();
+    const sample = playback.canRender() ? readCue() : null;
     const nextTrack = sample?.track ?? null;
     const nextText = sample?.text ?? "";
-    const text =
-      nextText.length <= 8192 && nextText.trim() ? nextText : undefined;
-    if (track === nextTrack && cue?.text === text) return;
-    if (track !== nextTrack) clearLookup();
+    if (
+      track === nextTrack &&
+      lastSample?.text === sample?.text &&
+      lastSample?.start === sample?.start &&
+      lastSample?.end === sample?.end
+    )
+      return;
+    lastSample = sample;
+    const changedTrack = track !== nextTrack;
+    if (changedTrack) playback.invalidatePause();
+    playback.restorePrimary();
+    painted = false;
+    const previousCue = cue;
     track = nextTrack;
-    cue = text ? { id: String(++cueId), text, trackRole: "primary" } : null;
-    send({ type: "cue", cue });
+    cue =
+      nextText.length <= 8192 && subtitleWords(nextText).length
+        ? {
+            id: String(++cueId),
+            text: nextText,
+            start: sample?.start,
+            end: sample?.end,
+            trackRole: "primary",
+          }
+        : null;
+    if (previousCue && (changedTrack || !cue)) clearLookup();
+    if (cue || previousCue) send({ type: "cue", cue });
   }
 
   function signOut() {
     authGeneration += 1;
+    saveStates = new Map();
     signingIn = false;
     client.signOut();
     clearLookup();
@@ -85,16 +173,20 @@ export function createOverlayController({
   async function signIn() {
     if (signingIn || client.session() === "signed-in") return;
     const attempt = ++authGeneration;
+    saveStates = new Map();
     signingIn = true;
     postSession();
     clearLookup();
     try {
       await client.signIn();
-    } catch {
+    } catch (error) {
       if (authGeneration === attempt)
         send({
           type: "lookup",
-          state: { type: "error", message: "Demo sign-in failed." },
+          state: {
+            type: "error",
+            message: failureMessage(error, "Sign-in failed."),
+          },
         });
     } finally {
       if (authGeneration === attempt) {
@@ -104,55 +196,193 @@ export function createOverlayController({
     }
   }
 
-  async function lookup(requestedId: string) {
+  async function lookup({
+    cueId: requestedId,
+    start,
+    end,
+  }: Extract<OverlayMessage, { type: "select-expression" }>) {
     if (!canPoll()) return;
     poll();
     if (!cue || cue.id !== requestedId) return;
-    const expression = cue.text.trim();
-    if (expression.length > maxLookupLength) return;
+    const range = { cueId: requestedId, start, end };
+    const selection = selectExpression(cue, start, end);
+    if (!selection) {
+      if (end <= cue.text.length && end - start > maxLookupLength) {
+        lookupGeneration += 1;
+        resultView = undefined;
+        send({
+          type: "lookup",
+          state: {
+            type: "error",
+            message: `Select ${maxLookupLength} characters or fewer.`,
+            selection: range,
+          },
+        });
+      }
+      return;
+    }
     const request = ++lookupGeneration;
-    send({ type: "lookup", state: { type: "loading" } });
+    resultView = undefined;
+    const { expression, context } = selection;
+    if (client.session() !== "signed-in") {
+      send({
+        type: "lookup",
+        state: {
+          type: "error",
+          message: "Sign in before looking up a subtitle.",
+          expression,
+          selection: range,
+        },
+      });
+      return;
+    }
+    if (pauseOnLookup()) playback.beginLookup();
+    send({
+      type: "lookup",
+      state: { type: "loading", expression, selection: range },
+    });
     try {
       const result = await client.lookup(expression);
+      if (request !== lookupGeneration) return;
+      poll();
       if (request !== lookupGeneration) return;
       const candidates = result.candidates.map(({ id, text }) => ({
         id,
         text,
       }));
-      send({
-        type: "lookup",
-        state: {
-          type: "result",
-          expression,
-          transcription: result.transcription,
-          candidates,
-        },
-      });
-    } catch {
+      resultView = {
+        type: "result",
+        lookupId: request,
+        expression,
+        context,
+        selection: range,
+        transcription: result.transcription,
+        candidates,
+      };
+      resultSet = destination();
+      postResult();
+    } catch (error) {
       if (request !== lookupGeneration) return;
       postSession();
       send({
         type: "lookup",
         state: {
           type: "error",
-          message:
-            client.session() === "signed-out"
-              ? "Sign in to the demo first."
-              : "Demo lookup failed.",
+          message: failureMessage(error, "Lookup failed."),
+          expression,
+          selection: range,
         },
       });
     }
+  }
+
+  function destination() {
+    const value = mode === "demo" ? 3 : wordSetId();
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+      ? value
+      : undefined;
+  }
+
+  const saveKey = (set: number, expression: string, translation: string) =>
+    JSON.stringify([set, expression, translation]);
+
+  function postResult() {
+    const result = resultView;
+    const set = resultSet;
+    if (!result) return;
+    send({
+      type: "lookup",
+      state: {
+        ...result,
+        ...(set === undefined && { saveUnavailable: true }),
+        ...(savePending && { saving: true }),
+        candidates: result.candidates.map((candidate) => {
+          const save =
+            set === undefined
+              ? undefined
+              : saveStates.get(saveKey(set, result.expression, candidate.text));
+          return save ? { ...candidate, save } : candidate;
+        }),
+      },
+    });
+  }
+
+  async function saveTranslation({
+    lookupId,
+    candidateId,
+  }: Extract<OverlayMessage, { type: "save-translation" }>) {
+    if (!canPoll() || savePending) return;
+    poll();
+    const result = resultView;
+    if (!result || result.lookupId !== lookupId) return;
+    const candidate = result.candidates.find(({ id }) => id === candidateId);
+    const set = resultSet;
+    if (set !== destination()) {
+      clearLookup();
+      return;
+    }
+    if (!candidate || set === undefined) return;
+    const key = saveKey(set, result.expression, candidate.text);
+    const states = saveStates;
+    const previous = states.get(key);
+    if (previous && previous.state !== "rejected") return;
+    if (client.session() !== "signed-in") {
+      states.set(key, {
+        state: "rejected",
+        message: "Sign in again before saving.",
+      });
+      postSession();
+      postResult();
+      return;
+    }
+    states.set(key, { state: "saving" });
+    savePending = true;
+    postResult();
+    let saved: SaveResult;
+    try {
+      saved = await client.add({
+        expression: result.expression,
+        translation: candidate.text,
+        wordSetId: set,
+      });
+    } catch {
+      saved = { state: "unknown", reason: "unexpected-response" };
+    }
+    states.set(key, saveFeedback(saved));
+    savePending = false;
+    if (ready && states === saveStates && saved.state !== "confirmed")
+      postSession();
+    postResult();
   }
 
   return {
     canPoll,
     isReady: () => ready,
     poll,
+    setClient(next: LookupSession, nextMode: LookupMode) {
+      if (next === client) return;
+      signOut();
+      client = next;
+      mode = nextMode;
+      if (ready) postSession();
+    },
+    setReplacePrimary(value: boolean) {
+      if (replacePrimary === value) return;
+      replacePrimary = value;
+      if (!value) playback.restorePrimary();
+      if (ready) {
+        send({ type: "presentation", replacePrimary });
+        poll();
+        if (value && painted && cue) playback.cueRendered();
+      }
+    },
     setEnabled(value: boolean) {
       if (enabled === value) return;
       enabled = value;
-      if (enabled) poll();
-      else {
+      if (enabled) {
+        playback.resetVisibilityOverride();
+        poll();
+      } else {
         signOut();
         clearCue();
       }
@@ -163,18 +393,21 @@ export function createOverlayController({
       send({ type: "hello" });
     },
     mediaLoaded() {
+      playback.invalidatePause();
       active = true;
       seeking = false;
-      painted = false;
+      playback.resetVisibilityOverride();
       clearCue();
       poll();
     },
     mediaEnded() {
+      playback.invalidatePause();
       active = false;
       seeking = false;
       clearCue();
     },
     seekStarted() {
+      playback.invalidatePause();
       seeking = true;
       clearCue();
     },
@@ -183,6 +416,7 @@ export function createOverlayController({
       poll();
     },
     close() {
+      playback.invalidatePause();
       ready = false;
       active = false;
       signOut();
@@ -194,6 +428,7 @@ export function createOverlayController({
       if (message.type === "ready") {
         if (ready) return;
         ready = true;
+        send({ type: "presentation", replacePrimary });
         postSession();
         clearCue();
         poll();
@@ -202,15 +437,21 @@ export function createOverlayController({
       if (!enabled || !ready) return;
       if (
         message.type === "rendered" &&
+        canPoll() &&
         cue &&
         message.cueId === cue.id &&
         !painted
       ) {
+        poll();
+        if (cue?.id !== message.cueId) return;
         painted = true;
-        rendered();
+        if (replacePrimary) playback.cueRendered();
       } else if (message.type === "sign-in") await signIn();
       else if (message.type === "sign-out") signOut();
-      else if (message.type === "lookup") await lookup(message.cueId);
+      else if (message.type === "close-lookup") clearLookup();
+      else if (message.type === "select-expression") await lookup(message);
+      else if (message.type === "save-translation")
+        await saveTranslation(message);
     },
   };
 }

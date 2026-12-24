@@ -6,8 +6,23 @@
   </head>
   <body>
     <div class="pref-section">
-      <label><input type="checkbox" data-type="bool" data-pref-key="enabled"> Show the offline LinguaLeo demo overlay</label>
-      <p class="small pref-help">The overlay leaves native subtitles unchanged. Return to the player to apply this setting. Live sign-in and saving are unavailable.</p>
+      <label><input type="checkbox" data-type="bool" data-pref-key="enabled"> Show the LinguaLeo overlay</label>
+      <p class="small pref-help">The native secondary track is never changed. Return to the player to apply settings.</p>
+    </div>
+    <div class="pref-section">
+      <label><input type="checkbox" data-type="bool" data-pref-key="replacePrimary"> Replace native primary text subtitles</label>
+      <p class="small pref-help">Off leaves native subtitles visible. If enabled, turn off the overlay from the player’s Plugin menu before unloading or updating the plugin; IINA may not notify the overlay when unplugged.</p>
+    </div>
+    <div class="pref-section">
+      <label><input type="checkbox" data-type="bool" data-pref-key="pauseOnLookup"> Pause playback on lookup</label>
+    </div>
+    <div class="pref-section">
+      <label><input type="checkbox" data-type="bool" data-pref-key="liveLookup"> Enable live LinguaLeo access</label>
+      <p class="small pref-help">Off uses offline demo data. Live mode signs in through IINA’s HTTPS API, which follows redirects and may retain native cookies after plugin sign-out.</p>
+    </div>
+    <div class="pref-section">
+      <label>Live destination word-set ID <input type="number" min="0" step="1" data-type="int" data-pref-key="wordSetId"></label>
+      <p class="small pref-help">Enter a confirmed ID for your own word set to enable live saves. Use 0 for lookup only. Clicking a translation’s plus sends that translation directly to this set.</p>
     </div>
   </body>
 </html>
