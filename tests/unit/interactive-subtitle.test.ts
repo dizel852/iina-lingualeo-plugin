@@ -55,8 +55,8 @@ function player(paused = false, visible = true) {
       paused = false;
       interaction.pauseChanged();
     },
-    userShowsPrimary: () => {
-      visible = true;
+    userSetsPrimaryVisible: (value: boolean) => {
+      visible = value;
       interaction.primaryVisibilityChanged();
     },
   };
@@ -86,16 +86,20 @@ test("only an owned pause can be resumed; seek/file and a user resume invalidate
 });
 
 test("restores only owned primary visibility and respects an external visibility change", () => {
-  const { interaction, setPrimaryVisible, userShowsPrimary } = player();
+  const { interaction, setPrimaryVisible, userSetsPrimaryVisible } = player();
   interaction.cueRendered();
   expect(setPrimaryVisible.mock.calls).toEqual([[false]]);
   interaction.restorePrimary();
   expect(setPrimaryVisible.mock.calls).toEqual([[false], [true]]);
   interaction.cueRendered();
-  userShowsPrimary();
+  userSetsPrimaryVisible(true);
   interaction.restorePrimary();
   expect(interaction.canRender()).toBe(false);
   expect(setPrimaryVisible.mock.calls).toEqual([[false], [true], [false]]);
+  userSetsPrimaryVisible(false);
+  expect(interaction.canRender()).toBe(false);
+  userSetsPrimaryVisible(true);
+  expect(interaction.canRender()).toBe(true);
   const hidden = player(false, false);
   expect(hidden.interaction.canRender()).toBe(false);
   hidden.interaction.cueRendered();

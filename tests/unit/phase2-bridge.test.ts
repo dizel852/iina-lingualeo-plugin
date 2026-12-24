@@ -138,8 +138,9 @@ test("only a ready, enabled player emits changed primary cues; stale and arbitra
   useCue("New cue");
   await controller.receive(select(cue, 0, 3));
   expect(lookup).not.toHaveBeenCalled();
-  expect(setPrimaryVisible).toHaveBeenLastCalledWith(true);
+  expect(setPrimaryVisible).toHaveBeenCalledExactlyOnceWith(false);
   controller.setEnabled(false);
+  expect(setPrimaryVisible).toHaveBeenLastCalledWith(true);
   await controller.receive({ type: "sign-in" });
   expect(readCue).toHaveBeenCalledTimes(4);
 });
@@ -396,7 +397,7 @@ test("rapid reselection and close while pending cannot replace a newer popup or 
   expect(resume).toHaveBeenCalledTimes(1);
 });
 
-test("timing distinguishes repeated text and bitmap/no-text falls back to native visibility", async () => {
+test("native primary stays hidden across cue changes, gaps and seeks on the same track", async () => {
   const { controller, send, useCue, setPrimaryVisible } = setup();
   useCue("Again", "1", 1);
   controller.setEnabled(true);
@@ -410,17 +411,24 @@ test("timing distinguishes repeated text and bitmap/no-text falls back to native
   const second = actualCue(send.mock.calls);
   expect(second?.id).not.toBe(first?.id);
   await controller.receive({ type: "rendered", cueId: first?.id });
-  expect(setPrimaryVisible.mock.calls).toEqual([[false], [true]]);
   await controller.receive({ type: "rendered", cueId: second?.id });
+  useCue("");
+  controller.poll();
+  expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
+  controller.seekStarted();
+  useCue("After seeking");
+  send.mockClear();
+  controller.seekFinished();
+  const afterSeek = actualCue(send.mock.calls);
+  expect(afterSeek?.text).toBe("After seeking");
+  await controller.receive({ type: "rendered", cueId: afterSeek?.id });
+  expect(setPrimaryVisible).toHaveBeenCalledExactlyOnceWith(false);
+
+  // A different primary track may be bitmap subtitles and must remain visible.
   useCue("", "2");
   controller.poll();
-  expect(send.mock.lastCall?.[0]).toEqual({ type: "cue", cue: null });
-  expect(setPrimaryVisible.mock.calls).toEqual([
-    [false],
-    [true],
-    [false],
-    [true],
-  ]);
+  expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
+  expect(setPrimaryVisible.mock.calls).toEqual([[false], [true]]);
 });
 
 test("a lookup keeps its frozen original cue as the same track advances", async () => {
