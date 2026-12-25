@@ -10,7 +10,6 @@ import { createIinaTransport } from "./iina-transport";
 import { createLiveSession } from "./live-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
-import { createPlaybackInteraction } from "./playback-interaction";
 import { readPrimarySample } from "./subtitle-source";
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
@@ -25,20 +24,19 @@ const live = createLiveSession(
   ),
   createLoginPrompt(iina.standaloneWindow)
 );
-const playback = createPlaybackInteraction({
-  isPaused: () => mpv.getFlag("pause"),
-  pause: () => core.pause(),
-  resume: () => {
-    if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
-  },
-  isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
-  setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible)
-});
 const controller = createOverlayController({
   readCue: () => readPrimarySample(mpv),
   send: (message) =>
     overlay.postMessage(overlayOutput, encodeMainMessage(message)),
-  playback,
+  player: {
+    isPaused: () => mpv.getFlag("pause"),
+    pause: () => core.pause(),
+    resume: () => {
+      if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
+    },
+    isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
+    setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible)
+  },
   pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
   wordSetId: () => preferences.get("wordSetId"),
   client: demo
@@ -78,7 +76,7 @@ function sync() {
 }
 
 function stopOverlay() {
-  controller.setEnabled(false);
+  controller.overlayFailed();
   enabled = false;
   toggle.selected = false;
   preferences.set("enabled", false);
@@ -122,10 +120,14 @@ input.onKeyDown(
   "v",
   ({ isRepeat }) => {
     if (isRepeat) return consumedPrimaryToggle;
-    consumedPrimaryToggle =
-      input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
-      playback.hideOwnedPrimary();
-    if (consumedPrimaryToggle) poll();
+    consumedPrimaryToggle = false;
+    try {
+      consumedPrimaryToggle =
+        input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
+        controller.hidePrimary();
+    } catch {
+      stopOverlay();
+    }
     return consumedPrimaryToggle;
   },
   input.PRIORITY_HIGH
@@ -143,6 +145,7 @@ event.on("iina.plugin-overlay-loaded", () => {
   surface = "loaded";
   // loadFile() clears previous native listeners and the API rejects registration before load.
   overlay.onMessage(overlayInput, (payload: unknown) => {
+    if (surface !== "loaded") return;
     if (parseOverlayMessage(payload)?.type === "overlay-failed") stopOverlay();
     else void controller.receive(payload).then(sync, stopOverlay);
   });
@@ -162,7 +165,7 @@ function endMedia() {
 }
 event.on("iina.file-started", endMedia);
 event.on("mpv.end-file", endMedia);
-event.on("mpv.pause.changed", playback.pauseChanged);
+event.on("mpv.pause.changed", controller.pauseChanged);
 event.on("mpv.sub-visibility.changed", poll);
 event.on("mpv.sid.changed", poll);
 event.on("mpv.seek", () => {

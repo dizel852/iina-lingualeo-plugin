@@ -16,7 +16,7 @@ import {
   type OverlayMessage,
   parseOverlayMessage
 } from "../shared/bridge";
-import type { createPlaybackInteraction } from "./playback-interaction";
+import { createPlaybackInteraction, type Player } from "./playback-interaction";
 
 export interface PrimarySample {
   readonly track: string;
@@ -36,7 +36,7 @@ interface LookupSession {
 interface ControllerOptions {
   readCue(): PrimarySample | null;
   send(message: MainMessage): void;
-  playback: ReturnType<typeof createPlaybackInteraction>;
+  player: Player;
   pauseOnLookup(): boolean;
   wordSetId(): unknown;
   client: LookupSession;
@@ -94,11 +94,12 @@ type ResultView = Extract<LookupView, { type: "result" }>;
 export function createOverlayController({
   readCue,
   send,
-  playback,
+  player,
   pauseOnLookup,
   wordSetId,
   client: initialClient
 }: ControllerOptions) {
+  const playback = createPlaybackInteraction(player);
   let client = initialClient;
   let mode: LookupMode = "demo";
   let enabled = false;
@@ -417,10 +418,29 @@ export function createOverlayController({
     if (replacePrimary) playback.cueRendered();
   }
 
+  function setEnabled(value: boolean) {
+    if (enabled === value) return;
+    enabled = value;
+    if (enabled) {
+      playback.resetVisibilityOverride();
+      poll();
+    } else {
+      playback.setHovered(false);
+      signOut();
+      clearCue();
+    }
+  }
+
   return {
     canPoll,
     isReady: () => ready,
     poll,
+    pauseChanged: playback.pauseChanged,
+    hidePrimary() {
+      if (!playback.hideOwnedPrimary()) return false;
+      poll();
+      return true;
+    },
     setClient(next: LookupSession, nextMode: LookupMode) {
       if (next === client) return;
       signOut();
@@ -442,17 +462,10 @@ export function createOverlayController({
       pauseOnHover = value;
       if (!value) playback.setHovered(false);
     },
-    setEnabled(value: boolean) {
-      if (enabled === value) return;
-      enabled = value;
-      if (enabled) {
-        playback.resetVisibilityOverride();
-        poll();
-      } else {
-        playback.setHovered(false);
-        signOut();
-        clearCue();
-      }
+    setEnabled,
+    overlayFailed() {
+      ready = false;
+      setEnabled(false);
     },
     overlayLoaded() {
       ready = false;

@@ -2,7 +2,6 @@ import { expect, test, vi } from "vitest";
 import type { SubtitleCue } from "../../src/domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
 import { createOverlayController } from "../../src/main/overlay-controller";
-import { createPlaybackInteraction } from "../../src/main/playback-interaction";
 import {
   decodeMainMessage,
   encodeMainMessage,
@@ -51,17 +50,16 @@ function setup(mode: "demo" | "live" = "demo") {
   const setPrimaryVisible = vi.fn((value: boolean) => {
     visible = value;
   });
-  const playback = createPlaybackInteraction({
-    pause,
-    resume,
-    setPrimaryVisible,
-    isPaused: () => paused,
-    isPrimaryVisible: () => visible
-  });
   const controller = createOverlayController({
     readCue,
     send,
-    playback,
+    player: {
+      pause,
+      resume,
+      setPrimaryVisible,
+      isPaused: () => paused,
+      isPrimaryVisible: () => visible
+    },
     pauseOnLookup: () => true,
     client: { session, signIn, signOut, lookup, add },
     wordSetId
@@ -84,7 +82,7 @@ function setup(mode: "demo" | "live" = "demo") {
     wordSetId,
     setPaused: (value: boolean) => {
       paused = value;
-      playback.pauseChanged(value);
+      controller.pauseChanged(value);
     },
     useCue: (text: string, track = "1", start?: number) => {
       sample = { text, track, start };
