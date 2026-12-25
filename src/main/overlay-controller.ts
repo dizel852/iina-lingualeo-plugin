@@ -119,8 +119,9 @@ export function createOverlayController({
   let lookupGeneration = 0;
   let authGeneration = 0;
   let signingIn = false;
-  let resultView: ResultView | undefined;
-  let resultSet: number | undefined;
+  let currentResult:
+    | { view: ResultView; wordSetId: number | undefined }
+    | undefined;
   let savePending = false;
   let saveStates = new Map<string, CandidateSave>();
 
@@ -135,7 +136,7 @@ export function createOverlayController({
 
   function clearLookup() {
     lookupGeneration += 1;
-    resultView = undefined;
+    currentResult = undefined;
     playback.closeLookup();
     if (isReady()) send({ type: "lookup", state: { type: "idle" } });
   }
@@ -236,21 +237,19 @@ export function createOverlayController({
     JSON.stringify([set, expression, translation]);
 
   function postResult() {
-    const result = resultView;
-    const set = resultSet;
-
-    if (!result) return;
+    if (!currentResult) return;
+    const { view, wordSetId: set } = currentResult;
     send({
       type: "lookup",
       state: {
-        ...result,
+        ...view,
         ...(set === undefined && { saveUnavailable: true }),
         ...(savePending && { saving: true }),
-        candidates: result.candidates.map((candidate) => {
+        candidates: view.candidates.map((candidate) => {
           const save =
             set === undefined
               ? undefined
-              : saveStates.get(saveKey(set, result.expression, candidate.text));
+              : saveStates.get(saveKey(set, view.expression, candidate.text));
           return save ? { ...candidate, save } : candidate;
         })
       }
@@ -273,7 +272,7 @@ export function createOverlayController({
   ) {
     const request = ++lookupGeneration;
     const requestAuth = authGeneration;
-    resultView = undefined;
+    currentResult = undefined;
     if (client.session() !== "signed-in") {
       postSession();
       send({
@@ -313,16 +312,18 @@ export function createOverlayController({
     }
     const { result } = reply;
     const candidates = result.candidates.map(({ id, text }) => ({ id, text }));
-    resultView = {
-      type: "result",
-      lookupId: request,
-      expression,
-      context,
-      selection: range,
-      transcription: result.transcription,
-      candidates
+    currentResult = {
+      view: {
+        type: "result",
+        lookupId: request,
+        expression,
+        context,
+        selection: range,
+        transcription: result.transcription,
+        candidates
+      },
+      wordSetId: destination()
     };
-    resultSet = destination();
     postResult();
   }
 
@@ -340,7 +341,7 @@ export function createOverlayController({
     if (!selection) {
       if (end <= cue.text.length && end - start > maxLookupLength) {
         lookupGeneration += 1;
-        resultView = undefined;
+        currentResult = undefined;
         send({
           type: "lookup",
           state: {
@@ -390,18 +391,16 @@ export function createOverlayController({
   }: Extract<OverlayMessage, { type: "save-translation" }>) {
     if (!canPoll() || savePending) return;
     poll();
-    const result = resultView;
-
-    if (result?.lookupId !== lookupId) return;
-    const candidate = result.candidates.find(({ id }) => id === candidateId);
-    const set = resultSet;
+    if (currentResult?.view.lookupId !== lookupId) return;
+    const { view, wordSetId: set } = currentResult;
+    const candidate = view.candidates.find(({ id }) => id === candidateId);
 
     if (set !== destination()) {
       clearLookup();
       return;
     }
     if (!candidate || set === undefined) return;
-    const key = saveKey(set, result.expression, candidate.text);
+    const key = saveKey(set, view.expression, candidate.text);
     const states = saveStates;
     const previous = states.get(key);
 
@@ -416,7 +415,7 @@ export function createOverlayController({
       return;
     }
     await persistTranslation(key, states, {
-      expression: result.expression,
+      expression: view.expression,
       translation: candidate.text,
       wordSetId: set
     });
