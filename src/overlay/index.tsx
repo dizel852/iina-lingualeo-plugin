@@ -8,7 +8,7 @@ import {
   type OverlayMessage,
   overlayInput,
   overlayOutput,
-  type WebViewBridge,
+  type WebViewBridge
 } from "../shared/bridge";
 import { App } from "./App";
 import "./style.css";
@@ -25,7 +25,7 @@ function Overlay() {
   >({
     type: "session",
     mode: "demo",
-    state: "signed-out",
+    state: "signed-out"
   });
   const [lookup, setLookup] = useState<LookupView>({ type: "idle" });
 
@@ -61,5 +61,5 @@ function Overlay() {
 const root = document.getElementById("root");
 if (root)
   createRoot(root, {
-    onUncaughtError: () => send({ type: "overlay-failed" }),
+    onUncaughtError: () => send({ type: "overlay-failed" })
   }).render(<Overlay />);
