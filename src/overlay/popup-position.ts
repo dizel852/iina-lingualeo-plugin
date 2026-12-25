@@ -13,7 +13,7 @@ export function positionPopup(anchor: Bounds, viewport: Viewport, size: Size) {
   const ceiling = Math.max(margin, viewport.subtitleCeiling ?? margin);
   const floor = Math.max(
     ceiling,
-    Math.min(viewport.height - margin, viewport.subtitleFloor),
+    Math.min(viewport.height - margin, viewport.subtitleFloor)
   );
   const aboveEnd = Math.min(floor, anchor.top - gap);
   const belowStart = Math.max(ceiling, anchor.bottom + gap);
@@ -23,8 +23,8 @@ export function positionPopup(anchor: Bounds, viewport: Viewport, size: Size) {
     margin,
     Math.min(
       (anchor.left + anchor.right - size.width) / 2,
-      viewport.width - margin - size.width,
-    ),
+      viewport.width - margin - size.width
+    )
   );
   if (above >= size.height)
     return { left: centered, top: aboveEnd - size.height, maxHeight: above };
@@ -45,21 +45,21 @@ export function positionPopup(anchor: Bounds, viewport: Viewport, size: Size) {
         {
           ...viewport,
           subtitleCeiling: margin,
-          subtitleFloor: viewport.height - margin,
+          subtitleFloor: viewport.height - margin
         },
-        size,
+        size
       );
     return {
       left: centered,
       top: margin,
-      maxHeight: Math.max(1, floor - margin),
+      maxHeight: Math.max(1, floor - margin)
     };
   }
   if (hasSide && sideHeight === available)
     return {
       left: side,
       top: Math.max(ceiling, Math.min(anchor.top, floor - size.height)),
-      maxHeight: sideHeight,
+      maxHeight: sideHeight
     };
   if (above >= below) return { left: centered, top: ceiling, maxHeight: above };
   return { left: centered, top: belowStart, maxHeight: below };
