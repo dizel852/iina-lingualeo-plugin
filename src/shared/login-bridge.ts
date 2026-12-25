@@ -15,6 +15,7 @@ export function parseLoginMessage(value: unknown): LoginMessage | undefined {
   if (!value || typeof value !== "object" || Array.isArray(value)) return;
   const { type, id, email, password } = { ...value } as Record<string, unknown>;
   const fields = Object.keys(value).length;
+
   if (type === "ready" && fields === 1) return { type };
   if (typeof id !== "number" || !Number.isSafeInteger(id) || id < 1) return;
   if (type === "cancel" && fields === 2) return { type, id };

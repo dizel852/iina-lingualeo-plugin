@@ -11,8 +11,10 @@ export function createLiveSession(
     async signIn() {
       const attempt = ++generation;
       const credentials = await prompt.request();
-      if (credentials && generation === attempt)
+
+      if (credentials && generation === attempt) {
         await client.authenticate(credentials.email, credentials.password);
+      }
     },
     signOut() {
       generation += 1;

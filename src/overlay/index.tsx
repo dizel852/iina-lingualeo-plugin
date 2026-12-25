@@ -32,6 +32,7 @@ function Overlay() {
   useEffect(() => {
     bridge?.onMessage(overlayOutput, (payload) => {
       const message = decodeMainMessage(payload);
+
       if (message?.type === "hello") send({ type: "ready" });
       if (message?.type === "cue") setCue(message.cue);
       if (message?.type === "presentation")
@@ -59,6 +60,7 @@ function Overlay() {
 }
 
 const root = document.getElementById("root");
+
 if (root)
   createRoot(root, {
     onUncaughtError: () => send({ type: "overlay-failed" })

@@ -8,12 +8,12 @@ interface Player {
 
 export function createPlaybackInteraction(player: Player) {
   const pauseReasons = new Set<"lookup" | "hover">();
-  let ownsVisibility = false;
+  let primaryHiddenByPlugin = false;
   let visibilityOverridden = false;
 
   function primaryVisibilityChanged() {
-    if (ownsVisibility && player.isPrimaryVisible()) {
-      ownsVisibility = false;
+    if (primaryHiddenByPlugin && player.isPrimaryVisible()) {
+      primaryHiddenByPlugin = false;
       visibilityOverridden = true;
     } else if (visibilityOverridden && !player.isPrimaryVisible()) {
       visibilityOverridden = false;
@@ -52,26 +52,27 @@ export function createPlaybackInteraction(player: Player) {
     canRender() {
       primaryVisibilityChanged();
       return (
-        !visibilityOverridden && (ownsVisibility || player.isPrimaryVisible())
+        !visibilityOverridden &&
+        (primaryHiddenByPlugin || player.isPrimaryVisible())
       );
     },
     cueRendered() {
       primaryVisibilityChanged();
       if (visibilityOverridden || !player.isPrimaryVisible()) return;
       player.setPrimaryVisible(false);
-      ownsVisibility = !player.isPrimaryVisible();
+      primaryHiddenByPlugin = !player.isPrimaryVisible();
     },
     hideOwnedPrimary() {
       primaryVisibilityChanged();
-      if (!ownsVisibility) return false;
+      if (!primaryHiddenByPlugin) return false;
       // Native subtitles are already hidden; stop replacing them without changing mpv.
-      ownsVisibility = false;
+      primaryHiddenByPlugin = false;
       return true;
     },
     restorePrimary() {
       primaryVisibilityChanged();
-      if (!ownsVisibility) return;
-      ownsVisibility = false;
+      if (!primaryHiddenByPlugin) return;
+      primaryHiddenByPlugin = false;
       player.setPrimaryVisible(true);
     },
     resetVisibilityOverride() {

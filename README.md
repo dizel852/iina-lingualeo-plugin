@@ -16,6 +16,8 @@ bun run test
 
 Automated tests do not contact LinguaLeo.
 
+In source code, leave a blank line between a group of local variable declarations and the `if` statement that immediately follows. Keep related declarations together. Biome preserves this spacing but does not enforce it.
+
 ## Install from a local archive
 
 The supported test target is stock IINA **1.5.2 (184)** on Apple Silicon macOS. Building locally requires Bun and IINA installed at `/Applications/IINA.app`.

@@ -47,6 +47,7 @@ function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
         0
       );
       const distance = x * x + y * y;
+
       if (distance >= best) continue;
       best = distance;
       index = Number(word.dataset.word);
@@ -77,6 +78,7 @@ function SubtitleWords({
   function wordRange(from: number, to: number): CueRange | undefined {
     const first = Math.min(from, to);
     const last = Math.max(from, to);
+
     if (first === 0 && last === words.length - 1 && first !== last)
       return {
         cueId: cue.id,
@@ -85,12 +87,14 @@ function SubtitleWords({
       };
     const start = words[first]?.start;
     const end = words[last]?.end;
+
     if (start !== undefined && end !== undefined)
       return { cueId: cue.id, start, end };
   }
 
   function select(from: number, to: number) {
     const selected = wordRange(from, to);
+
     if (!selected) return;
     anchor.current = from;
     send({ type: "select-expression", ...selected });
@@ -124,14 +128,17 @@ function SubtitleWords({
       aria-label="Primary subtitles"
       onPointerMove={(event) => {
         const active = gesture.current;
+
         if (!active || active.pointer !== event.pointerId) return;
         const hit = nearestWord(event, active.hit);
+
         if (active.hit === hit) return;
         active.hit = hit;
         setPreview(wordRange(active.from, hit));
       }}
       onPointerUp={(event) => {
         const active = gesture.current;
+
         if (!active || active.pointer !== event.pointerId) return;
         const hit = nearestWord(event, active.hit);
         cancelGesture();
@@ -217,6 +224,7 @@ function TranslationList({
   send: AppProps["send"];
 }) {
   const submitted = useRef<LookupView>(undefined);
+
   if (!lookup.candidates.length)
     return (
       <p role="status">
@@ -322,6 +330,7 @@ function popupAnchor(root: HTMLElement, width: number, subtitleFloor: number) {
   const words = subtitle?.querySelectorAll(".word.selected");
   const first = words?.[0];
   const last = words?.[words.length - 1];
+
   if (first && last) {
     const range = document.createRange();
     range.setStartBefore(first);
@@ -403,6 +412,7 @@ export function App({
   useLayoutEffect(() => {
     const popup = panel.current;
     const root = overlay.current;
+
     if (!popup || !root) return;
     const place = () => {
       const width = window.innerWidth;
@@ -435,6 +445,7 @@ export function App({
   // biome-ignore lint/correctness/useExhaustiveDependencies: Recheck after content or positioning changes.
   useLayoutEffect(() => {
     const point = hoverPoint.current;
+
     if (
       point &&
       !overlay.current?.contains(document.elementFromPoint(point.x, point.y))

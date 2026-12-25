@@ -81,6 +81,7 @@ function id(value: unknown): string | undefined {
 
 function requireOk(body: unknown) {
   const data = object(body);
+
   if (!data || !text(data.status)) throw new ApiError("invalid-response");
   if (data.status !== "ok") throw new ApiError("application");
   return data;
@@ -90,6 +91,7 @@ export function parseLogin(body: unknown) {
   const { accessToken, refreshToken, userId, expiredAt } = requireOk(body);
   // RFC 6265 cookie-octet; never interpolate delimiters or control characters.
   const cookieOctets = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+
   if (
     !text(accessToken) ||
     typeof refreshToken !== "string" ||
@@ -114,14 +116,17 @@ export interface LookupResult {
 export function parseLookup(body: unknown): LookupResult {
   const data = requireOk(body);
   const rows = data.translate ?? [];
+
   if (!Array.isArray(rows)) throw new ApiError("invalid-response");
   const candidates = rows.flatMap((row, index) => {
     const candidate = object(row);
+
     if (!candidate) return [];
     const translation =
       text(candidate.tr) ??
       text(candidate.value) ??
       text(candidate.translate_value);
+
     if (!translation) return [];
     const image = text(candidate.pic_url);
     return [
@@ -144,10 +149,12 @@ export function parseLookup(body: unknown): LookupResult {
 
 export function validateSave(body: unknown, entry: VocabularyEntry): void {
   const root = object(body);
+
   if (root?.status === "error") throw new ApiError("application");
   const rows = root?.data;
   const item =
     Array.isArray(rows) && rows.length === 1 ? object(rows[0]) : undefined;
+
   if (root?.status !== "ok" || !item) throw new ApiError("invalid-response");
   if (item.status === "error") throw new ApiError("application");
   if (item.status !== "ok" || !matchesWord(item, entry))
@@ -159,11 +166,14 @@ function matchesWord(
   entry: VocabularyEntry
 ): boolean {
   const itemId = id(item.wordId);
+
   if (item.wordId !== undefined && !itemId) return false;
   if (item.word === undefined) return true;
   const word = object(item.word);
+
   if (!word) return false;
   const wordId = id(word.wordId);
+
   if (word.wordId !== undefined && (!wordId || (itemId && itemId !== wordId)))
     return false;
   return (

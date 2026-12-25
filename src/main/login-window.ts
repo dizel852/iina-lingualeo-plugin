@@ -23,6 +23,7 @@ function handleLoginMessage(
   settle: (credentials?: Credentials) => void
 ) {
   const message = parseLoginMessage(payload);
+
   if (!message) return;
   if (message.type === "ready") {
     window.postMessage(loginOutput, { id });
