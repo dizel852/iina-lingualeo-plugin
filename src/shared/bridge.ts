@@ -130,29 +130,29 @@ export function encodeMainMessage(message: MainMessage): { encoded: string } {
 export function decodeMainMessage(payload: unknown): MainMessage | undefined {
   if (!record(payload) || typeof payload.encoded !== "string") return;
   try {
-    const value: unknown = JSON.parse(decodeURIComponent(payload.encoded));
-    if (!record(value)) return;
-    if (value.type === "hello") return { type: "hello" };
-    if (
-      value.type === "presentation" &&
-      typeof value.replacePrimary === "boolean"
-    )
-      return { type: "presentation", replacePrimary: value.replacePrimary };
-    if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
-      return { type: "cue", cue: value.cue };
-    if (
-      value.type === "session" &&
-      (value.mode === "demo" || value.mode === "live") &&
-      (value.state === "signed-out" ||
-        value.state === "signing-in" ||
-        value.state === "signed-in")
-    )
-      return { type: "session", mode: value.mode, state: value.state };
-    if (value.type === "lookup" && isLookup(value.state))
-      return { type: "lookup", state: value.state };
+    return parseMainMessage(JSON.parse(decodeURIComponent(payload.encoded)));
   } catch {
     return;
   }
+}
+
+function parseMainMessage(value: unknown): MainMessage | undefined {
+  if (!record(value)) return;
+  if (value.type === "hello") return { type: "hello" };
+  if (value.type === "presentation" && typeof value.replacePrimary === "boolean")
+    return { type: "presentation", replacePrimary: value.replacePrimary };
+  if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
+    return { type: "cue", cue: value.cue };
+  if (
+    value.type === "session" &&
+    (value.mode === "demo" || value.mode === "live") &&
+    (value.state === "signed-out" ||
+      value.state === "signing-in" ||
+      value.state === "signed-in")
+  )
+    return { type: "session", mode: value.mode, state: value.state };
+  if (value.type === "lookup" && isLookup(value.state))
+    return { type: "lookup", state: value.state };
 }
 
 function isCue(value: unknown): value is SubtitleCue {
