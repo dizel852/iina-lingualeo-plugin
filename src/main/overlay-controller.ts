@@ -257,11 +257,22 @@ export function createOverlayController({
     });
   }
 
+  async function fetchLookup(
+    expression: string
+  ): Promise<{ result: LookupResult } | { error: unknown }> {
+    try {
+      return { result: await client.lookup(expression) };
+    } catch (error) {
+      return { error };
+    }
+  }
+
   async function requestLookup(
     { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
     range: CueRange
   ) {
     const request = ++lookupGeneration;
+    const requestAuth = authGeneration;
     resultView = undefined;
     if (client.session() !== "signed-in") {
       postSession();
@@ -281,40 +292,38 @@ export function createOverlayController({
       type: "lookup",
       state: { type: "loading", expression, selection: range }
     });
-    try {
-      const result = await client.lookup(expression);
+    const reply = await fetchLookup(expression);
 
-      if (request !== lookupGeneration) return;
-      poll();
-      if (request !== lookupGeneration) return;
-      const candidates = result.candidates.map(({ id, text }) => ({
-        id,
-        text
-      }));
-      resultView = {
-        type: "result",
-        lookupId: request,
-        expression,
-        context,
-        selection: range,
-        transcription: result.transcription,
-        candidates
-      };
-      resultSet = destination();
-      postResult();
-    } catch (error) {
-      if (request !== lookupGeneration) return;
-      postSession();
+    if (request === lookupGeneration) poll();
+    // A stale popup can still belong to the current sign-in session.
+    if (requestAuth !== authGeneration) return;
+    if ("error" in reply && isReady()) postSession();
+    if (request !== lookupGeneration) return;
+    if ("error" in reply) {
       send({
         type: "lookup",
         state: {
           type: "error",
-          message: failureMessage(error, "Lookup failed."),
+          message: failureMessage(reply.error, "Lookup failed."),
           expression,
           selection: range
         }
       });
+      return;
     }
+    const { result } = reply;
+    const candidates = result.candidates.map(({ id, text }) => ({ id, text }));
+    resultView = {
+      type: "result",
+      lookupId: request,
+      expression,
+      context,
+      selection: range,
+      transcription: result.transcription,
+      candidates
+    };
+    resultSet = destination();
+    postResult();
   }
 
   async function lookup({
