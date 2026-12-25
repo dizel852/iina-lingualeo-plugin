@@ -448,7 +448,9 @@ export function createOverlayController({
 
   function overlayFailed() {
     readiness = "unloaded";
-    setEnabled(false);
+    // A post can fail after disabling but before clearing the cue and restoring visibility.
+    if (enabled) setEnabled(false);
+    else clearCue();
     onOverlayFailed();
   }
 
