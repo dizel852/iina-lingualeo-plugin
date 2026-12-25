@@ -60,7 +60,7 @@ test("loading highlights the selected words and both intervening spaces", () => 
   expect(html).toContain('aria-label="Close translation"');
 });
 
-test("each translation has its own save control, progress and saved state", () => {
+test("renders full-row translation toggles and a separate save action", () => {
   const lookup = {
     type: "result",
     expression: "How are you",
@@ -74,8 +74,13 @@ test("each translation has its own save control, progress and saved state", () =
     ]
   } as const;
   expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
-  expect(render(lookup)).toContain('aria-label="Save in demo: Как дела?"');
-  expect(render(lookup)).toContain('aria-label="Demo saved: Как поживаете?"');
+  expect(render(lookup)).toContain(
+    'class="translation-row" aria-pressed="false">Как дела?'
+  );
+  expect(render(lookup)).toContain(
+    'aria-pressed="true" disabled="" title="Demo saved">Как поживаете?'
+  );
+  expect(render(lookup)).toContain('aria-disabled="true">Save selected');
   expect(
     render({
       ...lookup,
