@@ -3,7 +3,7 @@ import type { createLoginPrompt } from "./login-window";
 
 export function createLiveSession(
   client: ReturnType<typeof createLinguaLeoClient>,
-  prompt: ReturnType<typeof createLoginPrompt>,
+  prompt: ReturnType<typeof createLoginPrompt>
 ) {
   let generation = 0;
   return {
@@ -21,6 +21,6 @@ export function createLiveSession(
     },
     add: client.add,
     lookup: (expression: string) =>
-      client.lookup(expression, { source: "en", target: "ru" }),
+      client.lookup(expression, { source: "en", target: "ru" })
   };
 }
