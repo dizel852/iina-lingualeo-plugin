@@ -9,6 +9,7 @@ import type { LookupResult } from "../lingualeo/contracts";
 import { ApiError } from "../lingualeo/transport";
 import {
   type CandidateSave,
+  type CueRange,
   type LookupMode,
   type LookupView,
   type MainMessage,
@@ -244,9 +245,15 @@ export function createOverlayController({
       }
       return;
     }
+    await requestLookup(selection, range);
+  }
+
+  async function requestLookup(
+    { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
+    range: CueRange,
+  ) {
     const request = ++lookupGeneration;
     resultView = undefined;
-    const { expression, context } = selection;
     if (client.session() !== "signed-in") {
       postSession();
       send({
