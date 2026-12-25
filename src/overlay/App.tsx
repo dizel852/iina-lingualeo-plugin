@@ -5,15 +5,16 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  useState
 } from "react";
 import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
 import type {
+  CandidateSave,
   CueRange,
   LookupMode,
   LookupView,
   MainMessage,
-  OverlayMessage,
+  OverlayMessage
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
 
@@ -32,18 +33,18 @@ function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
   let index = fallback;
   let best = Infinity;
   for (const word of event.currentTarget.querySelectorAll<HTMLElement>(
-    "[data-word]",
+    "[data-word]"
   )) {
     for (const rect of word.getClientRects()) {
       const x = Math.max(
         rect.left - event.clientX,
         event.clientX - rect.right,
-        0,
+        0
       );
       const y = Math.max(
         rect.top - event.clientY,
         event.clientY - rect.bottom,
-        0,
+        0
       );
       const distance = x * x + y * y;
       if (distance >= best) continue;
@@ -57,7 +58,7 @@ function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
 function SubtitleWords({
   cue,
   selection,
-  send,
+  send
 }: {
   cue: SubtitleCue;
   selection?: CueRange;
@@ -65,7 +66,7 @@ function SubtitleWords({
 }) {
   const anchor = useRef<number | undefined>(undefined);
   const gesture = useRef<{ pointer: number; from: number; hit: number } | null>(
-    null,
+    null
   );
   const [preview, setPreview] = useState<CueRange>();
   const words = subtitleWords(cue.text);
@@ -80,7 +81,7 @@ function SubtitleWords({
       return {
         cueId: cue.id,
         start: cue.text.length - cue.text.trimStart().length,
-        end: cue.text.trimEnd().length,
+        end: cue.text.trimEnd().length
       };
     const start = words[first]?.start;
     const end = words[last]?.end;
@@ -160,7 +161,7 @@ function SubtitleWords({
               if (event.detail === 0)
                 select(
                   event.shiftKey ? (anchor.current ?? index) : index,
-                  index,
+                  index
                 );
             }}
           >
@@ -173,11 +174,42 @@ function SubtitleWords({
   );
 }
 
+function saveLabel(status: CandidateSave["state"] | undefined, demo: boolean) {
+  switch (status) {
+    case "saved":
+      return demo ? "Demo saved" : "Saved to LinguaLeo";
+    case "saving":
+      return "Saving";
+    case "unknown":
+      return "Unconfirmed save";
+    case "rejected":
+      return "Retry saving";
+    default:
+      return demo ? "Save in demo" : "Save to LinguaLeo";
+  }
+}
+
+function SaveIcon({ status }: { status: CandidateSave["state"] | undefined }) {
+  if (status === "saving")
+    return <span className="spinner" aria-hidden="true" />;
+  const path =
+    status === "saved"
+      ? "m4 8 3 3 5-6"
+      : status === "unknown"
+        ? "M8 4v5m0 3h.01"
+        : "M3 8h10M8 3v10";
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
 function TranslationList({
   lookup,
   demo,
   signedIn,
-  send,
+  send
 }: {
   lookup: Extract<LookupView, { type: "result" }>;
   demo: boolean;
@@ -195,7 +227,7 @@ function TranslationList({
     );
 
   const error = lookup.candidates.find(
-    ({ save }) => save?.state === "rejected" || save?.state === "unknown",
+    ({ save }) => save?.state === "rejected" || save?.state === "unknown"
   );
   const feedback =
     error?.save && "message" in error.save
@@ -205,19 +237,20 @@ function TranslationList({
         : lookup.saving
           ? "Saving translation…"
           : "";
+  const saveDisabled = !signedIn || lookup.saveUnavailable || lookup.saving;
+
+  function submit(candidateId: string) {
+    if (submitted.current === lookup) return;
+    submitted.current = lookup;
+    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
+  }
+
   return (
     <div className="translation-results">
       <ul className="translations">
         {lookup.candidates.map(({ id, text, save }) => {
           const status = save?.state;
-          const label =
-            status === "saved"
-              ? `${demo ? "Demo saved" : "Saved to LinguaLeo"}: ${text}`
-              : status === "saving"
-                ? `Saving: ${text}`
-                : status === "unknown"
-                  ? `Unconfirmed save: ${text}`
-                  : `${status === "rejected" ? "Retry saving" : demo ? "Save in demo" : "Save to LinguaLeo"}: ${text}`;
+          const label = `${saveLabel(status, demo)}: ${text}`;
           return (
             <li className="translation" key={id}>
               <span>{text}</span>
@@ -229,37 +262,11 @@ function TranslationList({
                 aria-label={label}
                 title={save && "message" in save ? save.message : label}
                 disabled={
-                  !signedIn ||
-                  lookup.saveUnavailable ||
-                  lookup.saving ||
-                  status === "saved" ||
-                  status === "unknown"
+                  saveDisabled || status === "saved" || status === "unknown"
                 }
-                onClick={() => {
-                  if (submitted.current === lookup) return;
-                  submitted.current = lookup;
-                  send({
-                    type: "save-translation",
-                    lookupId: lookup.lookupId,
-                    candidateId: id,
-                  });
-                }}
+                onClick={() => submit(id)}
               >
-                {status === "saving" ? (
-                  <span className="spinner" aria-hidden="true" />
-                ) : (
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d={
-                        status === "saved"
-                          ? "m4 8 3 3 5-6"
-                          : status === "unknown"
-                            ? "M8 4v5m0 3h.01"
-                            : "M3 8h10M8 3v10"
-                      }
-                    />
-                  </svg>
-                )}
+                <SaveIcon status={status} />
               </button>
               {status === "saved" && (
                 <span className="screen-reader" role="status">
@@ -277,13 +284,67 @@ function TranslationList({
   );
 }
 
+function AccountControl({
+  demo,
+  session,
+  send
+}: Pick<AppProps, "session" | "send"> & { demo: boolean }) {
+  return (
+    <div className="account">
+      <button
+        type="button"
+        data-clickable
+        title={
+          demo
+            ? "Offline demo. No account is accessed or modified."
+            : "Plugin sign-out does not clear IINA’s native cookies."
+        }
+        onClick={() =>
+          send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
+        }
+      >
+        {session === "signed-in"
+          ? demo
+            ? "Sign out of demo"
+            : "Sign out of plugin"
+          : session === "signing-in"
+            ? "Cancel sign-in"
+            : demo
+              ? "Sign in to demo"
+              : "Sign in to LinguaLeo"}
+      </button>
+    </div>
+  );
+}
+
+function popupAnchor(root: HTMLElement, width: number, subtitleFloor: number) {
+  const subtitle = root.querySelector(".cue");
+  const words = subtitle?.querySelectorAll(".word.selected");
+  const first = words?.[0];
+  const last = words?.[words.length - 1];
+  if (first && last) {
+    const range = document.createRange();
+    range.setStartBefore(first);
+    range.setEndAfter(last);
+    return range.getBoundingClientRect();
+  }
+  return (
+    subtitle?.getBoundingClientRect() ?? {
+      left: width / 2,
+      right: width / 2,
+      top: subtitleFloor,
+      bottom: subtitleFloor
+    }
+  );
+}
+
 export function App({
   cue,
   replacePrimary = false,
   session,
   mode = "demo",
   lookup,
-  send,
+  send
 }: AppProps) {
   const demo = mode === "demo";
   const popupOpen = lookup.type !== "idle";
@@ -343,46 +404,28 @@ export function App({
     const popup = panel.current;
     const root = overlay.current;
     if (!popup || !root) return;
-    function place() {
-      if (!popup || !root) return;
+    const place = () => {
       const width = window.innerWidth;
       const height = window.innerHeight;
       // IINA does not expose the secondary subtitle's actual bounds.
       const subtitleFloor = height * (replacePrimary ? 0.88 : 0.76);
       const subtitleCeiling = height * 0.14;
-      const subtitle = root.querySelector(".cue");
-      const words = subtitle?.querySelectorAll(".word.selected");
-      const first = words?.[0];
-      const last = words?.[words.length - 1];
-      const range = document.createRange();
-      if (first && last) {
-        range.setStartBefore(first);
-        range.setEndAfter(last);
-      }
-      const anchor =
-        first && last
-          ? range.getBoundingClientRect()
-          : (subtitle?.getBoundingClientRect() ?? {
-              left: width / 2,
-              right: width / 2,
-              top: subtitleFloor,
-              bottom: subtitleFloor,
-            });
+      const anchor = popupAnchor(root, width, subtitleFloor);
       const list = popup.querySelector(".translations");
       const scroll = list?.scrollTop ?? 0;
       popup.style.maxHeight = "none";
       const { left, top, maxHeight } = positionPopup(
         anchor,
         { width, height, subtitleFloor, subtitleCeiling },
-        popup.getBoundingClientRect(),
+        popup.getBoundingClientRect()
       );
       Object.assign(popup.style, {
         left: `${left}px`,
         top: `${top}px`,
-        maxHeight: `${maxHeight}px`,
+        maxHeight: `${maxHeight}px`
       });
       if (list) list.scrollTop = scroll;
-    }
+    };
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
@@ -410,30 +453,7 @@ export function App({
         if (event.pointerType === "mouse") endHover();
       }}
     >
-      <div className="account">
-        <button
-          type="button"
-          data-clickable
-          title={
-            demo
-              ? "Offline demo. No account is accessed or modified."
-              : "Plugin sign-out does not clear IINA’s native cookies."
-          }
-          onClick={() =>
-            send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
-          }
-        >
-          {session === "signed-in"
-            ? demo
-              ? "Sign out of demo"
-              : "Sign out of plugin"
-            : session === "signing-in"
-              ? "Cancel sign-in"
-              : demo
-                ? "Sign in to demo"
-                : "Sign in to LinguaLeo"}
-        </button>
-      </div>
+      <AccountControl demo={demo} session={session} send={send} />
       {cue && (
         <SubtitleWords
           key={cue.id}

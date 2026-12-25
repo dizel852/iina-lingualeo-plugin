@@ -6,13 +6,13 @@ import type { LookupView } from "../../src/shared/bridge";
 const cue = {
   id: "1",
   text: "<b>How are you?</b>\nDon’t give up.",
-  trackRole: "primary" as const,
+  trackRole: "primary" as const
 };
 const selection = { cueId: "1", start: 3, end: 14 };
 
 function render(lookup: LookupView) {
   return renderToStaticMarkup(
-    <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />,
+    <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />
   );
 }
 
@@ -26,11 +26,33 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
   expect(html).not.toContain('class="word selected"');
 });
 
+test.each([
+  ["demo", "signed-out", "Sign in to demo"],
+  ["demo", "signed-in", "Sign out of demo"],
+  ["live", "signed-out", "Sign in to LinguaLeo"],
+  ["live", "signed-in", "Sign out of plugin"],
+  ["live", "signing-in", "Cancel sign-in"]
+] as const)(
+  "renders the account action for %s / %s",
+  (mode, session, label) => {
+    const html = renderToStaticMarkup(
+      <App
+        cue={null}
+        mode={mode}
+        session={session}
+        lookup={{ type: "idle" }}
+        send={vi.fn()}
+      />
+    );
+    expect(html).toContain(`>${label}</button>`);
+  }
+);
+
 test("loading highlights the selected words and both intervening spaces", () => {
   const html = render({
     type: "loading",
     expression: "How are you",
-    selection,
+    selection
   });
   expect(html.match(/class="word selected"/g)).toHaveLength(3);
   expect(html.match(/class="selected"> <\/span>/g)).toHaveLength(2);
@@ -48,8 +70,8 @@ test("each translation has its own save control, progress and saved state", () =
     selection,
     candidates: [
       { id: "0", text: "Как дела?" },
-      { id: "1", text: "Как поживаете?", save: { state: "saved" } },
-    ],
+      { id: "1", text: "Как поживаете?", save: { state: "saved" } }
+    ]
   } as const;
   expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
   expect(render(lookup)).toContain('aria-label="Save in demo: Как дела?"');
@@ -58,8 +80,8 @@ test("each translation has its own save control, progress and saved state", () =
     render({
       ...lookup,
       saving: true,
-      candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }],
-    }),
+      candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }]
+    })
   ).toContain('class="spinner"');
   expect(
     render({
@@ -68,9 +90,9 @@ test("each translation has its own save control, progress and saved state", () =
         {
           id: "0",
           text: "Как дела?",
-          save: { state: "unknown", message: "Check your vocabulary." },
-        },
-      ],
-    }),
+          save: { state: "unknown", message: "Check your vocabulary." }
+        }
+      ]
+    })
   ).toContain('role="status">Как дела?: Check your vocabulary.');
 });

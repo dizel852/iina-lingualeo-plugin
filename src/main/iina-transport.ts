@@ -2,13 +2,13 @@ import {
   ApiError,
   type ApiResponse,
   endpoints,
-  type Transport,
+  type Transport
 } from "../lingualeo/transport";
 
 export interface NativeHttp {
   post(
     url: string,
-    options: IINA.HTTPRequestOption<Record<string, unknown>>,
+    options: IINA.HTTPRequestOption<Record<string, unknown>>
   ): Promise<unknown>;
 }
 
@@ -18,19 +18,23 @@ interface TransportOptions {
   report?(operation: "login" | "lookup" | "save", status: number): void;
 }
 
+function allowedOperation(url: string, allowSave: boolean) {
+  switch (url) {
+    case endpoints.login:
+      return "login";
+    case endpoints.lookup:
+      return "lookup";
+    case endpoints.save:
+      return allowSave ? "save" : undefined;
+  }
+}
+
 export function createIinaTransport(
   http: NativeHttp,
-  { allowSave = false, report, timeoutMs = 10_000 }: TransportOptions = {},
+  { allowSave = false, report, timeoutMs = 10_000 }: TransportOptions = {}
 ): Transport {
   return async (request) => {
-    const operation =
-      request.url === endpoints.login
-        ? "login"
-        : request.url === endpoints.lookup
-          ? "lookup"
-          : allowSave && request.url === endpoints.save
-            ? "save"
-            : undefined;
+    const operation = allowedOperation(request.url, allowSave);
     if (request.method !== "POST" || !operation) {
       throw new ApiError("transport-unavailable");
     }
@@ -48,7 +52,7 @@ export function createIinaTransport(
         pending,
         new Promise<never>((_resolve, reject) => {
           timer = setTimeout(() => reject(new ApiError("timeout")), timeoutMs);
-        }),
+        })
       ]);
       report?.(operation, response.status);
       return response;
@@ -75,6 +79,6 @@ function toResponse(value: unknown): ApiResponse {
   // Native response headers (including Date and Set-Cookie) and final URL are not exported.
   return {
     status: value.statusCode,
-    text: typeof value.text === "string" ? value.text : "",
+    text: typeof value.text === "string" ? value.text : ""
   };
 }

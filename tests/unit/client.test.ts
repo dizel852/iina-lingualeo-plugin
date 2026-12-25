@@ -9,11 +9,11 @@ const entry: VocabularyEntry = {
   expression: "how are you",
   translation: "Как поживаете?",
   context: "She asked, ‘how are you?’",
-  wordSetId: 3,
+  wordSetId: 3
 };
 const reply = (body: unknown, status = 200) => ({
   status,
-  text: JSON.stringify(body),
+  text: JSON.stringify(body)
 });
 const setup = () => {
   const send = vi.fn<Transport>().mockResolvedValueOnce(reply(fixtures.login));
@@ -26,35 +26,35 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
     .mockResolvedValueOnce(reply(fixtures.lookup))
     .mockResolvedValueOnce(reply(fixtures.save));
   expect(
-    await client.authenticate("fixture@example.invalid", "fixture-password"),
+    await client.authenticate("fixture@example.invalid", "fixture-password")
   ).toEqual({ state: "signed-in", expiresAt: 2000000000 });
   const lookup = await client.lookup(entry.expression, pair);
   expect(lookup.candidates.map(({ text }) => text)).toEqual([
     "Как дела?",
     "Как дела?",
-    entry.translation,
+    entry.translation
   ]);
   expect(new Set(lookup.candidates.map(({ id }) => id)).size).toBe(3);
   expect(
     lookup.candidates
       .slice(0, 2)
-      .map(({ sourceIds, context }) => [sourceIds, context]),
+      .map(({ sourceIds, context }) => [sourceIds, context])
   ).toEqual([
     [{ id: "7", translationId: "101" }, "First example."],
-    [{ id: "7", translationId: "102" }, "Different example."],
+    [{ id: "7", translationId: "102" }, "Different example."]
   ]);
   expect(lookup.transcription).toBe(fixtures.lookup.transcription);
   expect(await client.add(entry)).toEqual({ state: "confirmed" });
   const headers = {
     Accept: "application/json",
-    "Content-Type": "application/json",
+    "Content-Type": "application/json"
   };
   const cookie = "remember=synthetic-refresh-placeholder; userid=42";
   expect(
     send.mock.calls.map(([request]) => ({
       ...request,
-      body: JSON.parse(request.body),
-    })),
+      body: JSON.parse(request.body)
+    }))
   ).toEqual([
     {
       url: "https://lingualeo.com/api/auth",
@@ -64,9 +64,9 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
         type: "mixed",
         credentials: {
           email: "fixture@example.invalid",
-          password: "fixture-password",
-        },
-      },
+          password: "fixture-password"
+        }
+      }
     },
     {
       url: "https://api.lingualeo.com/gettranslates",
@@ -75,8 +75,8 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
       body: {
         apiVersion: "1.0.0",
         port: 1001,
-        data: { text: "how are you", langPair: pair },
-      },
+        data: { text: "how are you", langPair: pair }
+      }
     },
     {
       url: "https://api.lingualeo.com/SetWords",
@@ -95,13 +95,13 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
               translation: {
                 tr: "Как поживаете?",
                 ctx: "She asked, ‘how are you?’",
-                pic: "",
-              },
-            },
-          },
-        ],
-      },
-    },
+                pic: ""
+              }
+            }
+          }
+        ]
+      }
+    }
   ]);
 });
 
@@ -109,17 +109,17 @@ test.each([
   {},
   { translate: [] },
   { translate: null },
-  { translate: [null, {}, { tr: " " }] },
+  { translate: [null, {}, { tr: " " }] }
 ])("empty or unusable lookup entries stay empty: %j", async (fields) => {
   const response = reply({
     status: "ok",
     translation: "not a selectable candidate",
-    ...fields,
+    ...fields
   });
   const send = vi.fn<Transport>().mockResolvedValue(response);
   const client = createLinguaLeoClient(send);
   await expect(client.lookup("text", pair, "anonymous")).resolves.toEqual({
-    candidates: [],
+    candidates: []
   });
   expect(send.mock.calls[0]?.[0].headers).not.toHaveProperty("Cookie");
 });
@@ -128,14 +128,14 @@ test.each([
   [401, "sign-in-required"],
   [403, "access-blocked"],
   [429, "rate-limited"],
-  [503, "http"],
+  [503, "http"]
 ])("lookup HTTP %s is not an application success", async (status, code) => {
   const { client, send } = setup();
   await client.authenticate("email", "password");
   send.mockResolvedValueOnce(reply(fixtures.lookup, status));
   await expect(client.lookup("text", pair)).rejects.toMatchObject({
     code,
-    status,
+    status
   });
   if (status === 401 || status === 403)
     expect(client.session().state).toBe("signed-out");
@@ -144,11 +144,11 @@ test.each([
 test.each([
   [{ status: "error", message: "must not leak" }, "application"],
   [{ status: "ok", translate: {} }, "invalid-response"],
-  [null, "invalid-response"],
+  [null, "invalid-response"]
 ])("lookup validates the response envelope", async (body, code) => {
   const send = vi.fn<Transport>().mockResolvedValue(reply(body));
   await expect(
-    createLinguaLeoClient(send).lookup("text", pair, "anonymous"),
+    createLinguaLeoClient(send).lookup("text", pair, "anonymous")
   ).rejects.toMatchObject({ code });
 });
 
@@ -160,11 +160,11 @@ test("malformed JSON and network failures report only sanitized errors", async (
   const client = createLinguaLeoClient(send);
   await expect(client.authenticate("email", "password")).rejects.toMatchObject({
     code: "invalid-response",
-    message: "invalid-response",
+    message: "invalid-response"
   });
   await expect(client.lookup("text", pair, "anonymous")).rejects.toMatchObject({
     code: "network",
-    message: "network",
+    message: "network"
   });
 });
 
@@ -172,7 +172,7 @@ test.each([
   { accessToken: null },
   { refreshToken: "unsafe; cookie" },
   { userId: "42" },
-  { expiredAt: 1 },
+  { expiredAt: 1 }
 ])(
   "invalid or expired login does not establish a session: %j",
   async (fields) => {
@@ -181,10 +181,10 @@ test.each([
       .mockResolvedValue(reply({ ...fixtures.login, ...fields }));
     const client = createLinguaLeoClient(send, () => 1_900_000_000_000);
     await expect(
-      client.authenticate("email", "password"),
+      client.authenticate("email", "password")
     ).rejects.toBeDefined();
     expect(client.session()).toEqual({ state: "signed-out" });
-  },
+  }
 );
 
 test("lookup and write require a current session (except explicit anonymous lookup)", async () => {
@@ -192,14 +192,14 @@ test("lookup and write require a current session (except explicit anonymous look
   const send = vi.fn<Transport>().mockResolvedValue(reply(fixtures.login));
   const client = createLinguaLeoClient(send, clock);
   await expect(client.lookup("text", pair)).rejects.toMatchObject({
-    code: "sign-in-required",
+    code: "sign-in-required"
   });
   await client.authenticate("email", "password");
   clock.mockReturnValue(2_000_000_000_000);
   expect(client.session().state).toBe("signed-out");
   expect(await client.add(entry)).toMatchObject({
     state: "rejected",
-    reason: "sign-in-required",
+    reason: "sign-in-required"
   });
   clock.mockReturnValue(1_900_000_000_000);
   await client.authenticate("email", "password");
@@ -217,41 +217,41 @@ test.each([
   [
     reply({
       status: "ok",
-      data: [...fixtures.save.data, ...fixtures.save.data],
+      data: [...fixtures.save.data, ...fixtures.save.data]
     }),
-    "unknown",
+    "unknown"
   ],
   [
     reply({
       status: "ok",
-      data: [{ status: "ok", word: { wordValue: "wrong" } }],
+      data: [{ status: "ok", word: { wordValue: "wrong" } }]
     }),
-    "unknown",
+    "unknown"
   ],
   [
     reply({
       status: "ok",
-      data: [{ status: "ok", word: { translations: [{ tr: "wrong" }] } }],
+      data: [{ status: "ok", word: { translations: [{ tr: "wrong" }] } }]
     }),
-    "unknown",
+    "unknown"
   ],
   [
     reply({
       status: "ok",
-      data: [{ status: "ok", word: { wordSets: [{ id: 2 }] } }],
+      data: [{ status: "ok", word: { wordSets: [{ id: 2 }] } }]
     }),
-    "unknown",
+    "unknown"
   ],
   [
     reply({
       status: "ok",
-      data: [{ status: "ok", wordId: 4, word: { wordId: "5" } }],
+      data: [{ status: "ok", wordId: 4, word: { wordId: "5" } }]
     }),
-    "unknown",
+    "unknown"
   ],
   [reply(fixtures.save, 503), "unknown"],
   [reply(fixtures.save, 429), "rejected"],
-  [{ status: 200, text: "not JSON" }, "unknown"],
+  [{ status: 200, text: "not JSON" }, "unknown"]
 ])(
   "write validates both levels and never retries (%j)",
   async (response, state) => {
@@ -260,7 +260,7 @@ test.each([
     send.mockResolvedValueOnce(response);
     expect(await client.add(entry)).toMatchObject({ state });
     expect(send).toHaveBeenCalledTimes(2);
-  },
+  }
 );
 
 test("concurrent saves send once and a lost response is unknown", async () => {
@@ -270,7 +270,7 @@ test("concurrent saves send once and a lost response is unknown", async () => {
   const pending = client.add(entry);
   expect(await client.add(entry)).toMatchObject({
     state: "rejected",
-    reason: "save-in-flight",
+    reason: "save-in-flight"
   });
   expect(await pending).toMatchObject({ state: "unknown", reason: "network" });
   expect(send).toHaveBeenCalledTimes(2);
@@ -282,7 +282,7 @@ test("a write timeout is unknown and does not trigger a retry", async () => {
   send.mockRejectedValueOnce(new ApiError("timeout"));
   expect(await client.add(entry)).toEqual({
     state: "unknown",
-    reason: "timeout",
+    reason: "timeout"
   });
   expect(send).toHaveBeenCalledTimes(2);
 });
@@ -292,20 +292,20 @@ test("server date can shorten, but never extend, the local session deadline", as
   const { client, send } = setup();
   send.mockReset().mockResolvedValue({
     ...reply(fixtures.login),
-    date: new Date(expiresAt * 1000).toUTCString(),
+    date: new Date(expiresAt * 1000).toUTCString()
   });
   await expect(client.authenticate("email", "password")).rejects.toMatchObject({
-    code: "sign-in-required",
+    code: "sign-in-required"
   });
   expect(client.session().state).toBe("signed-out");
 
   const expiredClock = createLinguaLeoClient(send, () => expiresAt * 1000);
   send.mockResolvedValueOnce({
     ...reply(fixtures.login),
-    date: new Date(0).toUTCString(),
+    date: new Date(0).toUTCString()
   });
   await expect(
-    expiredClock.authenticate("email", "password"),
+    expiredClock.authenticate("email", "password")
   ).rejects.toMatchObject({ code: "sign-in-required" });
 });
 
@@ -313,13 +313,13 @@ test("invalid set or unrelated image never sends a write", async () => {
   const { client, send } = setup();
   await client.authenticate("email", "password");
   expect(await client.add({ ...entry, wordSetId: 0 })).toMatchObject({
-    state: "rejected",
+    state: "rejected"
   });
   expect(
     await client.add({
       ...entry,
-      imageUrl: "https://other.example.invalid/image",
-    }),
+      imageUrl: "https://other.example.invalid/image"
+    })
   ).toMatchObject({ state: "rejected" });
   expect(send).toHaveBeenCalledTimes(1);
 });

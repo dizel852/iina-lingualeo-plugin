@@ -12,13 +12,13 @@ test("reads selected primary text exactly and never accesses the secondary track
     track: "2",
     text: "Don’t give up.\nWe’re close.",
     start: 0.05,
-    end: 1.6,
+    end: 1.6
   });
   expect(getString.mock.calls).toEqual([
     ["sid"],
     ["sub-text"],
     ["sub-start"],
-    ["sub-end"],
+    ["sub-end"]
   ]);
 });
 
@@ -28,7 +28,7 @@ test.each(["no", "auto", undefined, null])(
     const getString = vi.fn().mockReturnValue(sid);
     expect(readPrimarySample({ getString })).toBeNull();
     expect(getString).toHaveBeenCalledExactlyOnceWith("sid");
-  },
+  }
 );
 
 test("null sub-text does not invent a text cue for a selected track", () => {

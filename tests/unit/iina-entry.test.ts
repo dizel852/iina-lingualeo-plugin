@@ -23,10 +23,10 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
     postMessage: vi.fn(),
     onMessage: (name: string, handler: (payload?: unknown) => void) => {
       handlers.set(name, handler);
-    },
+    }
   };
   const getString = vi.fn((name: string) =>
-    name === "sid" ? "1" : "How are you?",
+    name === "sid" ? "1" : "How are you?"
   );
   const log = vi.fn();
   let paused = false;
@@ -39,7 +39,7 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   let pauseOnHover = false;
   const getPreference = vi.fn(
     (key: string) =>
-      key === "enabled" || (key === "pauseOnHover" && pauseOnHover),
+      key === "enabled" || (key === "pauseOnHover" && pauseOnHover)
   );
   const item = { selected: false };
   vi.stubGlobal("iina", {
@@ -49,28 +49,28 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
       getString,
       getFlag: (key: string) =>
         key === "pause" ? paused : key === "sub-visibility",
-      set: vi.fn(),
+      set: vi.fn()
     },
     core: { window: { loaded: false }, status: { idle: false }, pause, resume },
     event: {
       on: (name: string, handler: (payload?: unknown) => void) => {
         handlers.set(name, handler);
-      },
+      }
     },
     preferences: { get: getPreference },
     menu: { item: () => item, addItem: vi.fn() },
-    console: { log },
+    console: { log }
   });
   await import("../../src/main/index");
   expect(overlay.loadFile).not.toHaveBeenCalled();
   emit("iina.window-loaded");
   expect(overlay.loadFile).toHaveBeenCalledExactlyOnceWith(
-    "overlay/index.html",
+    "overlay/index.html"
   );
   emit("iina.file-loaded");
   emit("iina.plugin-overlay-loaded");
   expect(decodeMainMessage(overlay.postMessage.mock.lastCall?.[1])).toEqual({
-    type: "hello",
+    type: "hello"
   });
   vi.advanceTimersByTime(500);
   expect(getString).not.toHaveBeenCalled();
@@ -79,10 +79,10 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   expect(getString).toHaveBeenCalledWith("sub-text");
   expect(vi.getTimerCount()).toBe(1);
   const messages = overlay.postMessage.mock.calls.flatMap(
-    ([, payload]) => decodeMainMessage(payload) ?? [],
+    ([, payload]) => decodeMainMessage(payload) ?? []
   );
   const cue = messages.flatMap((message) =>
-    message.type === "cue" && message.cue ? [message.cue] : [],
+    message.type === "cue" && message.cue ? [message.cue] : []
   )[0];
   expect(cue?.text).toBe("How are you?");
   emit("phase2-overlay", { type: "rendered", cueId: cue?.id });
@@ -132,27 +132,27 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
       show: vi.fn(),
       setClickable: vi.fn(),
       onMessage: on,
-      postMessage,
+      postMessage
     },
     input: { onKeyDown, PRIORITY_HIGH: 100, getAllKeyBindings: () => bindings },
     mpv: {
       getString: (key: string) =>
         key === "sid" ? "1" : key === "sub-text" ? "How are you?" : null,
       getFlag: (key: string) => key === "sub-visibility" && visible,
-      set,
+      set
     },
     core: { window: { loaded: true }, status: { idle: false } },
     event: { on },
     preferences: { get: () => true },
     menu: { item: () => ({ selected: false }), addItem: vi.fn() },
-    console: { log: vi.fn() },
+    console: { log: vi.fn() }
   });
   const lastMessage = () => decodeMainMessage(postMessage.mock.lastCall?.[1]);
   const acknowledgeCue = () => {
     const message = lastMessage();
     expect(message).toMatchObject({
       type: "cue",
-      cue: { text: "How are you?" },
+      cue: { text: "How are you?" }
     });
     if (message?.type === "cue")
       emit("phase2-overlay", { type: "rendered", cueId: message.cue?.id });
@@ -170,7 +170,7 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   expect(onKeyDown).toHaveBeenCalledExactlyOnceWith(
     "v",
     expect.any(Function),
-    100,
+    100
   );
   emit("iina.plugin-overlay-loaded");
   emit("phase2-overlay", { type: "ready" });
@@ -202,11 +202,11 @@ test("live mode opens a separate sign-in window and only sends authentication an
     .fn()
     .mockResolvedValueOnce({
       statusCode: 200,
-      text: JSON.stringify(fixtures.login),
+      text: JSON.stringify(fixtures.login)
     })
     .mockResolvedValueOnce({
       statusCode: 200,
-      text: JSON.stringify(fixtures.lookup),
+      text: JSON.stringify(fixtures.lookup)
     });
   vi.stubGlobal("iina", {
     overlay: {
@@ -215,7 +215,7 @@ test("live mode opens a separate sign-in window and only sends authentication an
       hide: vi.fn(),
       setClickable: vi.fn(),
       onMessage: on,
-      postMessage: overlayPost,
+      postMessage: overlayPost
     },
     standaloneWindow: {
       loadFile: signInPage,
@@ -224,7 +224,7 @@ test("live mode opens a separate sign-in window and only sends authentication an
       close: vi.fn(),
       isOpen: () => true,
       onMessage: on,
-      postMessage: loginPost,
+      postMessage: loginPost
     },
     http: { post },
     input: { onKeyDown: vi.fn() },
@@ -232,29 +232,29 @@ test("live mode opens a separate sign-in window and only sends authentication an
       getString: (key: string) =>
         key === "sid" ? "1" : key === "sub-text" ? "How are you?" : undefined,
       getFlag: (key: string) => key === "sub-visibility",
-      set: vi.fn(),
+      set: vi.fn()
     },
     core: {
       window: { loaded: true },
       status: { idle: false },
       pause: vi.fn(),
-      resume: vi.fn(),
+      resume: vi.fn()
     },
     preferences: { get: () => true },
     event: { on },
     console: { log },
-    menu: { item: () => ({ selected: false }), addItem: vi.fn() },
+    menu: { item: () => ({ selected: false }), addItem: vi.fn() }
   });
   await import("../../src/main/index");
   emit("iina.plugin-overlay-loaded");
   emit("phase2-overlay", { type: "ready" });
   const messages = () =>
     overlayPost.mock.calls.flatMap(
-      ([, payload]) => decodeMainMessage(payload) ?? [],
+      ([, payload]) => decodeMainMessage(payload) ?? []
     );
   const credentials = {
     email: "fixture@example.invalid",
-    password: "private-fixture-password",
+    password: "private-fixture-password"
   };
   emit("phase2-overlay", { type: "sign-in", ...credentials });
   expect(signInPage).not.toHaveBeenCalled();
@@ -268,37 +268,37 @@ test("live mode opens a separate sign-in window and only sends authentication an
   expect(messages()).toContainEqual({
     type: "session",
     mode: "live",
-    state: "signed-in",
+    state: "signed-in"
   });
   expect(post).toHaveBeenCalledTimes(1);
   const cue = messages().flatMap((message) =>
-    message.type === "cue" && message.cue ? [message.cue] : [],
+    message.type === "cue" && message.cue ? [message.cue] : []
   )[0];
   emit("phase2-overlay", {
     type: "select-expression",
     cueId: cue?.id,
     start: 0,
-    end: 11,
+    end: 11
   });
   await vi.advanceTimersByTimeAsync(0);
   expect(messages()).toContainEqual(
     expect.objectContaining({
       type: "lookup",
-      state: expect.objectContaining({ type: "result" }),
-    }),
+      state: expect.objectContaining({ type: "result" })
+    })
   );
   emit("phase2-overlay", { type: "sign-out" });
   expect(messages()).toContainEqual({
     type: "session",
     mode: "live",
-    state: "signed-out",
+    state: "signed-out"
   });
   expect(post.mock.calls.map(([url]) => url)).toEqual([
     "https://lingualeo.com/api/auth",
-    "https://api.lingualeo.com/gettranslates",
+    "https://api.lingualeo.com/gettranslates"
   ]);
   expect(
-    JSON.stringify([messages(), loginPost.mock.calls, log.mock.calls]),
+    JSON.stringify([messages(), loginPost.mock.calls, log.mock.calls])
   ).not.toMatch(/private-fixture-password|fixture@example|synthetic-refresh/);
   expect(log).toHaveBeenCalledWith("LinguaLeo login: HTTP 200");
   expect(log).toHaveBeenCalledWith("LinguaLeo lookup: HTTP 200");

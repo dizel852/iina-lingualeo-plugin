@@ -6,7 +6,7 @@ const request = {
   url: endpoints.lookup,
   method: "POST",
   headers: { Cookie: "fixture" },
-  body: "{}",
+  body: "{}"
 } as const;
 
 test("native fetch does not follow redirects or expose response cookies", async () => {
@@ -14,22 +14,22 @@ test("native fetch does not follow redirects or expose response cookies", async 
     new Response("{}", {
       headers: {
         Date: "Mon, 01 Jan 2024 00:00:00 GMT",
-        "Set-Cookie": "session=fixture",
-      },
-    }),
+        "Set-Cookie": "session=fixture"
+      }
+    })
   );
   const send = createBunTransport(fetchRequest);
   await expect(send(request)).resolves.toEqual({
     status: 200,
     text: "{}",
-    date: "Mon, 01 Jan 2024 00:00:00 GMT",
+    date: "Mon, 01 Jan 2024 00:00:00 GMT"
   });
   expect(fetchRequest).toHaveBeenCalledExactlyOnceWith(endpoints.lookup, {
     method: "POST",
     headers: request.headers,
     body: request.body,
     signal: expect.any(AbortSignal),
-    redirect: "error",
+    redirect: "error"
   });
 });
 
@@ -40,14 +40,14 @@ test("timeout covers the response body as well as the request", async () => {
         new ReadableStream({
           start(controller) {
             init?.signal?.addEventListener("abort", () =>
-              controller.error(new Error("private transport detail")),
+              controller.error(new Error("private transport detail"))
             );
-          },
-        }),
-      ),
+          }
+        })
+      )
   );
   await expect(
-    createBunTransport(fetchRequest, 10)(request),
+    createBunTransport(fetchRequest, 10)(request)
   ).rejects.toMatchObject({ code: "timeout", message: "timeout" });
   expect(fetchRequest).toHaveBeenCalledTimes(1);
 });

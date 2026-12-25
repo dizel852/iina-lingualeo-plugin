@@ -1,7 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
   createLoginPrompt,
-  type LoginWindow,
+  type LoginWindow
 } from "../../src/main/login-window";
 import { loginInput, loginOutput } from "../../src/shared/login-bridge";
 
@@ -24,7 +24,7 @@ function setup() {
       shown = true;
     },
     close,
-    isOpen: () => shown,
+    isOpen: () => shown
   });
   return { prompt, close, send, receive: (value: unknown) => handler?.(value) };
 }
@@ -42,18 +42,18 @@ test("the dedicated form only returns valid credentials for the active prompt", 
     type: "submit",
     id: 0,
     email: "fixture@example.invalid",
-    password: "ignore",
+    password: "ignore"
   });
   receive({
     type: "submit",
     id,
     email: "fixture@example.invalid",
-    password: "",
+    password: ""
   });
   expect(close).not.toHaveBeenCalled();
   const credentials = {
     email: "fixture@example.invalid",
-    password: " fixture pass ",
+    password: " fixture pass "
   };
   receive({ type: "submit", id, ...credentials });
   await expect(result).resolves.toEqual(credentials);
@@ -76,7 +76,7 @@ test("cancelling or closing the prompt does not return credentials", async () =>
     type: "submit",
     id: cancelledId,
     email: "fixture@example.invalid",
-    password: "old-password",
+    password: "old-password"
   });
   expect(close).toHaveBeenCalledTimes(1);
   close();

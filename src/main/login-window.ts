@@ -2,7 +2,7 @@ import {
   type Credentials,
   loginInput,
   loginOutput,
-  parseLoginMessage,
+  parseLoginMessage
 } from "../shared/login-bridge";
 
 export type LoginWindow = Pick<
@@ -14,6 +14,25 @@ export type LoginWindow = Pick<
   onMessage(name: string, receive: (value: unknown) => void): void;
   postMessage(name: string, payload: { id: number }): void;
 };
+
+function handleLoginMessage(
+  window: LoginWindow,
+  id: number,
+  payload: unknown,
+  isOpen: (() => boolean | undefined) | undefined,
+  settle: (credentials?: Credentials) => void
+) {
+  const message = parseLoginMessage(payload);
+  if (!message) return;
+  if (message.type === "ready") {
+    window.postMessage(loginOutput, { id });
+    return;
+  }
+  if (message.id !== id) return;
+  if (message.type === "cancel") settle();
+  else if (isOpen?.() !== false)
+    settle({ email: message.email, password: message.password });
+}
 
 export function createLoginPrompt(window: LoginWindow) {
   let promptId = 0;
@@ -42,15 +61,8 @@ export function createLoginPrompt(window: LoginWindow) {
           window.loadFile("login/index.html");
           window.setProperty({ title: "LinguaLeo sign-in" });
           window.onMessage(loginInput, (payload) => {
-            if (finish !== settle) return;
-            const message = parseLoginMessage(payload);
-            if (message?.type === "ready")
-              window.postMessage(loginOutput, { id });
-            else if (message?.id === id) {
-              if (message.type === "cancel") settle();
-              else if (isOpen?.() !== false)
-                settle({ email: message.email, password: message.password });
-            }
+            if (finish === settle)
+              handleLoginMessage(window, id, payload, isOpen, settle);
           });
           window.open();
           if (isOpen && finish === settle) {
@@ -63,6 +75,6 @@ export function createLoginPrompt(window: LoginWindow) {
           reject(new Error("Could not open local LinguaLeo sign-in."));
         }
       });
-    },
+    }
   };
 }

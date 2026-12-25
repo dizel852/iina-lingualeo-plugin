@@ -3,7 +3,7 @@ import {
   encodeMainMessage,
   overlayInput,
   overlayOutput,
-  parseOverlayMessage,
+  parseOverlayMessage
 } from "../shared/bridge";
 import { createDemoSession } from "./demo-session";
 import { createIinaTransport } from "./iina-transport";
@@ -20,10 +20,10 @@ const live = createLiveSession(
     createIinaTransport(iina.http, {
       allowSave: true,
       report: (operation, status) =>
-        iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`),
-    }),
+        iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
+    })
   ),
-  createLoginPrompt(iina.standaloneWindow),
+  createLoginPrompt(iina.standaloneWindow)
 );
 const playback = createPlaybackInteraction({
   isPaused: () => mpv.getFlag("pause"),
@@ -32,7 +32,7 @@ const playback = createPlaybackInteraction({
     if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
   },
   isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
-  setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible),
+  setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible)
 });
 const controller = createOverlayController({
   readCue: () => readPrimarySample(mpv),
@@ -41,7 +41,7 @@ const controller = createOverlayController({
   playback,
   pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
   wordSetId: () => preferences.get("wordSetId"),
-  client: demo,
+  client: demo
 });
 
 let enabled = false;
@@ -127,7 +127,7 @@ input.onKeyDown(
     if (consumedPrimaryToggle) poll();
     return consumedPrimaryToggle;
   },
-  input.PRIORITY_HIGH,
+  input.PRIORITY_HIGH
 );
 
 event.on("iina.window-loaded", () => {

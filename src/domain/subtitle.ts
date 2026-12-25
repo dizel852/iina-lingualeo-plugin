@@ -18,19 +18,19 @@ export const maxLookupLength = 200;
 export function subtitleWords(text: string) {
   return Array.from(
     text.matchAll(
-      /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’\-‐‑][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu,
+      /[\p{L}\p{N}][\p{L}\p{M}\p{N}]*(?:['’\-‐‑][\p{L}\p{N}][\p{L}\p{M}\p{N}]*)*/gu
     ),
     (word) => ({
       start: word.index,
-      end: word.index + word[0].length,
-    }),
+      end: word.index + word[0].length
+    })
   );
 }
 
 export function selectExpression(
   cue: SubtitleCue,
   start: number,
-  end: number,
+  end: number
 ): Selection | undefined {
   if (end <= start || end - start > maxLookupLength) return;
   const words = subtitleWords(cue.text);
@@ -48,6 +48,6 @@ export function selectExpression(
     cueId: cue.id,
     expression: cue.text.slice(start, end),
     context: cue.text,
-    offsets: { start, end },
+    offsets: { start, end }
   };
 }

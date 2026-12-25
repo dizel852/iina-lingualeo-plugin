@@ -1,7 +1,7 @@
 import type {
   LanguagePair,
   TranslationCandidate,
-  VocabularyEntry,
+  VocabularyEntry
 } from "../domain/vocabulary";
 import { ApiError } from "./transport";
 
@@ -9,15 +9,15 @@ const envelope = { apiVersion: "1.0.0", port: 1001 } as const;
 
 export const loginPayload = (email: string, password: string) => ({
   type: "mixed",
-  credentials: { email, password },
+  credentials: { email, password }
 });
 
 export const lookupPayload = (text: string, langPair: LanguagePair) => ({
   ...envelope,
   data: {
     text,
-    langPair: { source: langPair.source, target: langPair.target },
-  },
+    langPair: { source: langPair.source, target: langPair.target }
+  }
 });
 
 export function savePayload(entry: VocabularyEntry) {
@@ -43,11 +43,11 @@ export function savePayload(entry: VocabularyEntry) {
           translation: {
             tr: entry.translation,
             ctx: entry.context ?? "",
-            pic: entry.imageUrl ?? "",
-          },
-        },
-      },
-    ],
+            pic: entry.imageUrl ?? ""
+          }
+        }
+      }
+    ]
   };
 }
 
@@ -133,9 +133,9 @@ export function parseLookup(body: unknown): LookupResult {
         imageUrl: image && isCandidateImage(image) ? image : undefined,
         sourceIds: {
           id: id(candidate.id),
-          translationId: id(candidate.twordId),
-        },
-      },
+          translationId: id(candidate.twordId)
+        }
+      }
     ];
   });
   const transcription = text(data.transcription);
@@ -156,7 +156,7 @@ export function validateSave(body: unknown, entry: VocabularyEntry): void {
 
 function matchesWord(
   item: Record<string, unknown>,
-  entry: VocabularyEntry,
+  entry: VocabularyEntry
 ): boolean {
   const itemId = id(item.wordId);
   if (item.wordId !== undefined && !itemId) return false;
@@ -175,7 +175,7 @@ function matchesWord(
 
 function matchesList(
   value: unknown,
-  matches: (row: Record<string, unknown> | undefined) => boolean,
+  matches: (row: Record<string, unknown> | undefined) => boolean
 ): boolean {
   return (
     value === undefined ||

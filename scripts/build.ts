@@ -17,16 +17,16 @@ async function bundle(entry: string, name: string, output: string) {
         name,
         formats: ["iife"],
         fileName: () => `${name}.js`,
-        cssFileName: name,
-      },
-    },
+        cssFileName: name
+      }
+    }
   });
 }
 
 await bundle("src/main/index.ts", "main", outDir);
 await Promise.all([
   bundle("src/overlay/index.tsx", "overlay", `${outDir}/overlay`),
-  bundle("src/login/index.ts", "login", `${outDir}/login`),
+  bundle("src/login/index.ts", "login", `${outDir}/login`)
 ]);
 await Promise.all([
   copyFile("Info.json", `${outDir}/Info.json`),
@@ -35,5 +35,5 @@ await Promise.all([
   copyFile("node_modules/react/LICENSE", `${outDir}/LICENSE-React.txt`),
   copyFile("src/preferences/index.html", `${outDir}/preferences.html`),
   copyFile("src/overlay/index.html", `${outDir}/overlay/index.html`),
-  copyFile("src/login/index.html", `${outDir}/login/index.html`),
+  copyFile("src/login/index.html", `${outDir}/login/index.html`)
 ]);
