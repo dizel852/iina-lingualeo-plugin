@@ -73,6 +73,21 @@ function saveFeedback(result: SaveResult): CandidateSave {
   };
 }
 
+function sameSample(
+  previous: PrimarySample | null,
+  next: PrimarySample | null,
+) {
+  return (
+    previous?.text === next?.text &&
+    previous?.start === next?.start &&
+    previous?.end === next?.end
+  );
+}
+
+function hasSubtitleWords(text: string) {
+  return text.length <= 8192 && subtitleWords(text).length > 0;
+}
+
 type ResultView = Extract<LookupView, { type: "result" }>;
 
 export function createOverlayController({
@@ -131,27 +146,33 @@ export function createOverlayController({
     if (ready) send({ type: "cue", cue: null });
   }
 
+  function publishCue(
+    previousCue: SubtitleCue | null,
+    changedTrack: boolean,
+    sample: PrimarySample | null,
+  ) {
+    // An empty sample on the same text track is a gap, not a reason to show native subtitles.
+    if (changedTrack || !sample || (sample.text && !cue))
+      playback.restorePrimary();
+    if (previousCue && (changedTrack || !cue)) clearLookup();
+    if (cue || previousCue) send({ type: "cue", cue });
+  }
+
   function poll() {
     if (!canPoll()) return;
     const current = readCue();
     const sample = playback.canRender() ? current : null;
     const nextTrack = current?.track ?? null;
     const nextText = sample?.text ?? "";
-    if (
-      track === nextTrack &&
-      lastSample?.text === sample?.text &&
-      lastSample?.start === sample?.start &&
-      lastSample?.end === sample?.end
-    )
-      return;
-    lastSample = sample;
     const changedTrack = track !== nextTrack;
+    if (!changedTrack && sameSample(lastSample, sample)) return;
+    lastSample = sample;
     if (changedTrack) playback.invalidateLookupPause();
     painted = false;
     const previousCue = cue;
     track = nextTrack;
     cue =
-      nextText.length <= 8192 && subtitleWords(nextText).length
+      hasSubtitleWords(nextText)
         ? {
             id: String(++cueId),
             text: nextText,
@@ -160,11 +181,7 @@ export function createOverlayController({
             trackRole: "primary",
           }
         : null;
-    // An empty sample on the same text track is a gap, not a reason to show native subtitles.
-    if (changedTrack || !sample || (nextText && !cue))
-      playback.restorePrimary();
-    if (previousCue && (changedTrack || !cue)) clearLookup();
-    if (cue || previousCue) send({ type: "cue", cue });
+    publishCue(previousCue, changedTrack, sample);
   }
 
   function signOut() {
