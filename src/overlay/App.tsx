@@ -13,12 +13,13 @@ import {
   subtitleWords,
   trimmedCueBounds
 } from "../domain/subtitle";
-import type {
-  CandidateSave,
-  CueRange,
-  LookupView,
-  OverlayMessage,
-  SessionState
+import {
+  canSaveCandidate,
+  type CandidateSave,
+  type CueRange,
+  type LookupView,
+  type OverlayMessage,
+  type SessionState
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
 
@@ -191,34 +192,24 @@ function SubtitleWords({
   );
 }
 
-function saveLabel(status: CandidateSave["state"] | undefined) {
-  switch (status) {
-    case "saved":
-      return "Saved to LinguaLeo";
-    case "saving":
-      return "Saving";
-    case "unknown":
-      return "Unconfirmed save";
-    case "rejected":
-      return "Retry saving";
-    default:
-      return "Save to LinguaLeo";
-  }
-}
-
-function SaveIcon({ status }: { status: CandidateSave["state"] | undefined }) {
-  if (status === "saving")
-    return <span className="spinner" aria-hidden="true" />;
-  const path =
-    status === "saved"
-      ? "m4 8 3 3 5-6"
-      : status === "unknown"
-        ? "M8 4v5m0 3h.01"
-        : "M3 8h10M8 3v10";
+function TranslationIcon({
+  status,
+  selected
+}: {
+  status: CandidateSave["state"] | undefined;
+  selected: boolean;
+}) {
+  const path = selected
+    ? "m4 8 3 3 5-6"
+    : status === "unknown"
+      ? "M8 4v5m0 3h.01"
+      : "M3 8h10M8 3v10";
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d={path} />
-    </svg>
+    <span className="translation-icon" aria-hidden="true">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={path} />
+      </svg>
+    </span>
   );
 }
 
@@ -232,61 +223,102 @@ function TranslationList({
   send: AppProps["send"];
 }) {
   const submitted = useRef<LookupView>(undefined);
+  const [draft, setDraft] = useState(() => new Set<string>());
 
   if (!lookup.candidates.length)
     return <p role="status">No translations found.</p>;
 
-  const error = lookup.candidates.find(
-    ({ save }) => save?.state === "rejected" || save?.state === "unknown"
+  const errors = new Set(
+    lookup.candidates.flatMap(({ text, save }) =>
+      save && "message" in save ? [`${text}: ${save.message}`] : []
+    )
   );
-  const feedback =
-    error?.save && "message" in error.save
-      ? `${error.text}: ${error.save.message}`
-      : lookup.saveUnavailable
+  const feedback = lookup.saving
+    ? "Saving translations…"
+    : [...errors].join(" ") ||
+      (lookup.saveUnavailable
         ? "Set a destination word-set ID in plugin Preferences to save."
-        : lookup.saving
-          ? "Saving translation…"
-          : "";
-  const saveDisabled = !signedIn || lookup.saveUnavailable || lookup.saving;
+        : "");
+  const pending = lookup.candidates.filter(
+    ({ text, save }) => draft.has(text) && canSaveCandidate(save)
+  );
+  const submitDisabled =
+    !signedIn ||
+    !!lookup.saveUnavailable ||
+    !!lookup.saving ||
+    pending.length === 0;
 
-  function submit(candidateId: string) {
+  function toggle(text: string) {
     if (submitted.current === lookup) return;
+    setDraft((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(text)) next.add(text);
+      return next;
+    });
+  }
+
+  function submit() {
+    if (submitDisabled || submitted.current === lookup) return;
     submitted.current = lookup;
-    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
+    send({
+      type: "save-translations",
+      lookupId: lookup.lookupId,
+      candidateIds: pending.map(({ id }) => id)
+    });
+  }
+
+  function renderTranslation({
+    id,
+    text,
+    save
+  }: (typeof lookup.candidates)[number]) {
+    const status = save?.state;
+    const saved = status === "saved";
+    const uncertain = status === "unknown";
+    const selected = saved || (!uncertain && draft.has(text));
+    const savedLabel = "Saved to LinguaLeo";
+    const title =
+      save && "message" in save ? save.message : saved ? savedLabel : undefined;
+
+    return (
+      <li key={id}>
+        <button
+          type="button"
+          data-clickable
+          className="translation-row"
+          data-state={status}
+          aria-pressed={selected}
+          disabled={!!lookup.saving || !canSaveCandidate(save)}
+          title={title}
+          onClick={() => toggle(text)}
+        >
+          {text}
+          <TranslationIcon status={status} selected={selected} />
+        </button>
+        {saved && (
+          <span className="screen-reader" role="status">
+            {savedLabel}: {text}
+          </span>
+        )}
+      </li>
+    );
   }
 
   return (
     <div className="translation-results">
-      <ul className="translations">
-        {lookup.candidates.map(({ id, text, save }) => {
-          const status = save?.state;
-          const label = `${saveLabel(status)}: ${text}`;
-          return (
-            <li className="translation" key={id}>
-              <span>{text}</span>
-              <button
-                type="button"
-                data-clickable
-                className="save-translation"
-                data-state={status}
-                aria-label={label}
-                title={save && "message" in save ? save.message : label}
-                disabled={
-                  saveDisabled || status === "saved" || status === "unknown"
-                }
-                onClick={() => submit(id)}
-              >
-                <SaveIcon status={status} />
-              </button>
-              {status === "saved" && (
-                <span className="screen-reader" role="status">
-                  {label}
-                </span>
-              )}
-            </li>
-          );
-        })}
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none. */}
+      <ul className="translations" role="list">
+        {lookup.candidates.map(renderTranslation)}
       </ul>
+      <button
+        type="button"
+        data-clickable
+        className="save-selected"
+        aria-disabled={submitDisabled}
+        onClick={submit}
+      >
+        Save selected
+      </button>
       <p className="save-feedback" role="status">
         {feedback}
       </p>
@@ -501,6 +533,7 @@ export function App({
             {lookup.type === "error" && <p role="status">{lookup.message}</p>}
             {lookup.type === "result" && (
               <TranslationList
+                key={lookup.lookupId}
                 lookup={lookup}
                 signedIn={session === "signed-in"}
                 send={send}

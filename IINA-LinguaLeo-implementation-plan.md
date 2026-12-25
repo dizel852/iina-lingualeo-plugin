@@ -26,8 +26,8 @@ The core risk is the unofficial LinguaLeo API, not the React UI. Validate networ
 3. The plugin displays the current English subtitle text as clickable words. Existing secondary subtitles remain visible in their normal IINA position.
 4. The plugin starts signed out. The user reviews the native redirect and cookie warning and submits the separate LinguaLeo sign-in form to opt into live access. Once signed in, the user clicks a word or selects a phrase such as “give up”, “would have been”, or “how are you”.
 5. Playback pauses if configured and was playing. The plugin captures the selected text and the complete subtitle cue at the time of selection.
-6. A compact overlay displays the selected expression, transcription (when present), and available translations. The user chooses a specific translation, not simply the first translation.
-7. User clicks the green plus beside the desired translation. The plugin submits that translation directly to the configured set and changes the icon to a green check only after a validated response. There is no global Add button or confirmation dialog.
+6. A compact overlay displays the selected expression, transcription (when present), and available translations. The user selects the translations they want to save.
+7. The user clicks **Save selected**. The plugin submits the selected translations to the configured set one at a time and stops at the first rejected or unconfirmed write. Confirmed rows remain checked; closing the popup discards unsaved selections.
 8. User dismisses the popup with Escape, outside click, or an explicit close control. Playback resumes only if the plugin paused it and the user has not intentionally changed playback state.
 9. The selected item remains in the user's LinguaLeo account independently of IINA.
 
@@ -436,7 +436,7 @@ Use `iina.overlay.loadFile` (verify current API name), package-local HTML and th
 
 Define discriminated message schemas; sample message vocabulary:
 
-- UI → main: overlay-ready, select-expression (cue ID + UTF-16 offsets), save-translation (lookup ID + candidate ID), close-lookup. Main resolves the original expression and candidate text; the overlay cannot supply save text or a destination.
+- UI → main: overlay-ready, select-expression (cue ID + UTF-16 offsets), save-translations (lookup ID + candidate IDs), close-lookup. Main resolves the original expression and candidate text; the overlay cannot supply save text or a destination.
 - main → UI: cue-updated, plugin-state, lookup-loading, lookup-result, lookup-error, save-pending, save-result.
 - Preferences → main: validated non-sensitive settings changes; local sign-in via a dedicated trusted path, never by shipping session credentials to the overlay.
 
@@ -446,7 +446,7 @@ React UI components:
 
 - Subtitle overlay: one continuous translucent background per cue without word boxes. Preserve ordinary text spacing, punctuation and multiline wrapping. Click one word, drag in either direction, or Shift-click an endpoint; blue rectangles cover the selected words and intervening text. Send one lookup for the exact captured text, including edge punctuation when selecting the whole multiword cue (up to 200 UTF-16 units).
 - Translation popup: anchor above the highlighted selection when space permits. Clamp to the WebView and choose a short or alternate placement when needed, reserving the usual upper and lower subtitle areas since IINA does not expose native subtitle bounds. Reposition on window/fullscreen resize. If playback advances to a new cue, keep the previous expression highlighted in the popup header without hiding the new cue.
-- Popup appearance: charcoal background, rounded corners, padding and subtle shadow; prominent expression, muted phonetics if provided, divider and vertically stacked, wrapping translations. Scroll the list when it does not fit. Each row has a green outlined plus, fixed-size spinner while pending, and green check only when confirmed. Failures have accessible feedback without moving rows; unknown outcomes require checking the vocabulary instead of retrying automatically. Only one save can be in flight.
+- Popup appearance: charcoal background, rounded corners, padding and subtle shadow; prominent expression, muted phonetics if provided, divider and vertically stacked, wrapping translations. Scroll the list when it does not fit. Each row has a plus when unselected and a check when selected or saved. Confirmed rows stay checked and cannot be submitted again from the popup. The save action shows progress and accessible feedback; unknown outcomes require checking the vocabulary instead of retrying automatically. Only one write can be in flight.
 - Dismiss via Escape, outside click or Close; clear the selection and preserve pause ownership. Keep keyboard access to word and save buttons, and ordinary player controls usable.
 - Settings page: plugin enabled, pause-on-lookup (default true), source/target language, destination word-set ID, sign-in/sign-out and session status. Validate values. Show only actual capabilities; if Ukrainian, context saving, image-less saves or membership indicators are unverified, do not promise them.
 

@@ -44,7 +44,7 @@ Pending for the build without demo mode. Upgrade the plugin in stock IINA (or re
 | Reselect rapidly, seek, switch track or file, end playback, try hidden or bitmap subtitles, and disable the overlay | No stale popup or unexpected resume; native visibility is preserved or restored where appropriate. Turn the overlay off before unloading with replacement enabled. |
 | Sign out and restart IINA | No lookup without another sign-in. Plugin sign-out clears its session but is not evidence that native cookies were removed. |
 
-Verify saves offline with mocked responses. An accessible plus button sends only the selected translation to the configured destination. Double-click does not duplicate a write. The plus, pending spinner, and confirmed check use the same slot; a confirmed row cannot be resubmitted. Rejected and uncertain results must not show success, and an uncertain write must not retry automatically. Keep the manual gate read-only.
+Verify saves offline with mocked responses. Clicking rows selects or deselects translations, and rows with identical text toggle together. **Save selected** sends only the selected translations to the configured destination, one at a time. Double-click does not duplicate writes, confirmed rows cannot be resubmitted, and closing discards unsaved selections. The batch stops at the first rejected or unconfirmed save; an uncertain write must not retry automatically. Keep the manual gate read-only.
 
 ## Phase 4 — owner-confirmed live save
 

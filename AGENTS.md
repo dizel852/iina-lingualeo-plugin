@@ -11,7 +11,7 @@ Unofficial macOS IINA/mpv plugin for looking up words and phrases in English sub
 
 - Only primary text subtitles are interactive; leave track selection and secondary subtitles to IINA. Primary replacement is opt-in and waits for a matching render acknowledgement. Restore only visibility the plugin changed, and resume only pauses it owns.
 - Validate UTF-16 selection offsets against the current cue. Freeze the original expression and context, and discard stale results rather than updating a newer lookup.
-- Start signed out. Make no LinguaLeo request before explicit sign-in form submission, and disclose native redirect and cookie limits before submission. Save only the explicitly chosen translation from the current lookup to the user's configured set. An uncertain write is not a failure or a success; never retry it automatically.
+- Start signed out. Make no LinguaLeo request before explicit sign-in form submission, and disclose native redirect and cookie limits before submission. Save only explicitly chosen translations from the current lookup to the user's configured set. An uncertain write is not a failure or a success; never retry it automatically.
 
 ## Coding conventions
 
