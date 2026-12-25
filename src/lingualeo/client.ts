@@ -2,7 +2,7 @@ import type {
   LanguagePair,
   SaveResult,
   Session,
-  VocabularyEntry,
+  VocabularyEntry
 } from "../domain/vocabulary";
 import {
   loginPayload,
@@ -10,13 +10,13 @@ import {
   parseLogin,
   parseLookup,
   savePayload,
-  validateSave,
+  validateSave
 } from "./contracts";
 import {
   ApiError,
   type ApiRequest,
   endpoints,
-  type Transport,
+  type Transport
 } from "./transport";
 
 function failedSave(error: unknown): SaveResult {
@@ -66,11 +66,11 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
   async function post(
     url: ApiRequest["url"],
     payload: unknown,
-    session?: typeof auth,
+    session?: typeof auth
   ) {
     const headers: Record<string, string> = {
       Accept: "application/json",
-      "Content-Type": "application/json",
+      "Content-Type": "application/json"
     };
     if (session) headers.Cookie = session.cookie;
     let response: Awaited<ReturnType<Transport>>;
@@ -79,14 +79,14 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         url,
         method: "POST",
         headers,
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payload)
       });
     } catch (error) {
       const code = error instanceof ApiError ? error.code : undefined;
       throw new ApiError(
         code === "timeout" || code === "transport-unavailable"
           ? code
-          : "network",
+          : "network"
       );
     }
     const { status } = response;
@@ -105,7 +105,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       const attempt = revision;
       const { body, date } = await post(
         endpoints.login,
-        loginPayload(email, password),
+        loginPayload(email, password)
       );
       const { userId, refreshToken, expiresAt } = parseLogin(body);
       const time = now();
@@ -119,7 +119,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       auth = {
         cookie: `remember=${refreshToken}; userid=${userId}`,
         expiresAt,
-        deadline,
+        deadline
       };
       return { state: "signed-in", expiresAt };
     },
@@ -133,14 +133,14 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
     async lookup(
       expression: string,
       pair: LanguagePair,
-      mode: "session" | "anonymous" = "session",
+      mode: "session" | "anonymous" = "session"
     ) {
       if (!expression.trim()) throw new ApiError("invalid-expression");
       const session = mode === "anonymous" ? undefined : requireSession();
       const { body } = await post(
         endpoints.lookup,
         lookupPayload(expression, pair),
-        session,
+        session
       );
       if (session && current() !== session)
         throw new ApiError("sign-in-required");
@@ -156,7 +156,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       } catch (error) {
         return {
           state: "rejected",
-          reason: error instanceof ApiError ? error.code : "invalid-entry",
+          reason: error instanceof ApiError ? error.code : "invalid-entry"
         };
       }
       saving = true;
@@ -169,6 +169,6 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       } finally {
         saving = false;
       }
-    },
+    }
   };
 }
