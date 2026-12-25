@@ -1,7 +1,7 @@
 export const endpoints = {
   login: "https://lingualeo.com/api/auth",
   lookup: "https://api.lingualeo.com/gettranslates",
-  save: "https://api.lingualeo.com/SetWords",
+  save: "https://api.lingualeo.com/SetWords"
 } as const;
 
 export interface ApiRequest {
@@ -22,7 +22,7 @@ export type Transport = (request: ApiRequest) => Promise<ApiResponse>;
 export class ApiError extends Error {
   constructor(
     readonly code: string,
-    readonly status?: number,
+    readonly status?: number
   ) {
     super(code);
   }
