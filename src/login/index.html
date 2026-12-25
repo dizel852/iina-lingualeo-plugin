@@ -4,18 +4,29 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light dark">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; base-uri 'none'; form-action 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'self' file:; base-uri 'none'; form-action 'none'">
     <title>LinguaLeo sign-in</title>
+    <link rel="stylesheet" href="./login.css">
     <script defer src="./login.js"></script>
   </head>
   <body>
-    <h1>Sign in to LinguaLeo</h1>
-    <p>This local window sends your credentials to the plugin, which signs in using IINA’s HTTPS API. IINA follows redirects and may retain native cookies after plugin sign-out.</p>
-    <form id="login" autocomplete="off">
-      <p><label>Email <input id="email" type="email" required maxlength="254" autocomplete="off"></label></p>
-      <p><label>Password <input id="password" type="password" required maxlength="1024" autocomplete="off"></label></p>
-      <button id="submit" type="submit" disabled>Sign in</button>
-      <button id="cancel" type="button">Cancel</button>
-    </form>
+    <main>
+      <h1>Sign in to LinguaLeo</h1>
+      <form id="login" method="post" autocomplete="off">
+        <div class="field">
+          <label for="email">Email</label>
+          <input id="email" type="email" required maxlength="254" autocomplete="off" spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input id="password" type="password" required maxlength="1024" autocomplete="off">
+        </div>
+        <div class="actions">
+          <button id="cancel" type="button">Cancel</button>
+          <button id="submit" class="primary" type="submit" disabled>Sign in</button>
+        </div>
+      </form>
+      <p class="privacy-note">The plugin signs in through IINA over HTTPS. IINA follows redirects and may keep cookies after you sign out of the plugin.</p>
+    </main>
   </body>
 </html>

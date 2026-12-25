@@ -3,6 +3,7 @@ import {
   loginInput,
   loginOutput
 } from "../shared/login-bridge";
+import "./style.css";
 
 const bridge = (
   window as Window & {
