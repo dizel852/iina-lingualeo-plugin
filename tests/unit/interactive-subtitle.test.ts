@@ -5,7 +5,7 @@ import { createPlaybackInteraction } from "../../src/main/playback-interaction";
 const cue = {
   id: "1",
   trackRole: "primary" as const,
-  text: " (Don’t re-enter),\n café 猫! ",
+  text: " (Don’t re-enter),\n café 猫! "
 };
 
 test("words preserve UTF-16 offsets and a phrase preserves the original interior and full context", () => {
@@ -14,18 +14,18 @@ test("words preserve UTF-16 offsets and a phrase preserves the original interior
     "Don’t",
     "re-enter",
     "café",
-    "猫",
+    "猫"
   ]);
   expect(selectExpression(cue, 2, 24)).toEqual({
     cueId: "1",
     expression: "Don’t re-enter),\n café",
     context: cue.text,
-    offsets: { start: 2, end: 24 },
+    offsets: { start: 2, end: 24 }
   });
   expect(selectExpression(cue, 3, 7)).toBeUndefined();
   expect(selectExpression(cue, 2, 2)).toBeUndefined();
   expect(
-    selectExpression({ ...cue, text: "x".repeat(201) }, 0, 201),
+    selectExpression({ ...cue, text: "x".repeat(201) }, 0, 201)
   ).toBeUndefined();
 });
 
@@ -44,7 +44,7 @@ function player(paused = false, visible = true) {
     resume,
     setPrimaryVisible,
     isPaused: () => paused,
-    isPrimaryVisible: () => visible,
+    isPrimaryVisible: () => visible
   });
   return {
     interaction,
@@ -58,7 +58,7 @@ function player(paused = false, visible = true) {
     userSetsPrimaryVisible: (value: boolean) => {
       visible = value;
       interaction.primaryVisibilityChanged();
-    },
+    }
   };
 }
 
