@@ -29,6 +29,27 @@ function allowedOperation(url: string, allowSave: boolean) {
   }
 }
 
+function isObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function toResponse(value: unknown): ApiResponse {
+  if (
+    !isObject(value) ||
+    typeof value.statusCode !== "number" ||
+    !Number.isInteger(value.statusCode) ||
+    value.statusCode < 100 ||
+    value.statusCode > 599
+  ) {
+    throw new ApiError("network");
+  }
+  // Native response headers (including Date and Set-Cookie) and final URL are not exported.
+  return {
+    status: value.statusCode,
+    text: typeof value.text === "string" ? value.text : ""
+  };
+}
+
 export function createIinaTransport(
   http: NativeHttp,
   { allowSave = false, report, timeoutMs = 10_000 }: TransportOptions = {}
@@ -61,26 +82,5 @@ export function createIinaTransport(
     } finally {
       if (timer !== undefined) clearTimeout(timer);
     }
-  };
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return !!value && typeof value === "object" && !Array.isArray(value);
-}
-
-function toResponse(value: unknown): ApiResponse {
-  if (
-    !isObject(value) ||
-    typeof value.statusCode !== "number" ||
-    !Number.isInteger(value.statusCode) ||
-    value.statusCode < 100 ||
-    value.statusCode > 599
-  ) {
-    throw new ApiError("network");
-  }
-  // Native response headers (including Date and Set-Cookie) and final URL are not exported.
-  return {
-    status: value.statusCode,
-    text: typeof value.text === "string" ? value.text : ""
   };
 }

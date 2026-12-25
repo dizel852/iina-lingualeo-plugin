@@ -70,6 +70,25 @@ function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
 }
 
+function isCueId(value: unknown): value is string {
+  return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value);
+}
+
+function isCueRange(value: unknown): value is CueRange {
+  if (!record(value)) return false;
+  const { cueId, start, end } = value;
+  return (
+    isCueId(cueId) &&
+    typeof start === "number" &&
+    typeof end === "number" &&
+    Number.isInteger(start) &&
+    Number.isInteger(end) &&
+    start >= 0 &&
+    end > start &&
+    end <= 8192
+  );
+}
+
 export function parseOverlayMessage(
   value: unknown
 ): OverlayMessage | undefined {
@@ -104,60 +123,9 @@ export function parseOverlayMessage(
     return { type, cueId: value.cueId, start: value.start, end: value.end };
 }
 
-function isCueId(value: unknown): value is string {
-  return typeof value === "string" && /^[1-9][0-9]{0,15}$/.test(value);
-}
-
-function isCueRange(value: unknown): value is CueRange {
-  if (!record(value)) return false;
-  const { cueId, start, end } = value;
-  return (
-    isCueId(cueId) &&
-    typeof start === "number" &&
-    typeof end === "number" &&
-    Number.isInteger(start) &&
-    Number.isInteger(end) &&
-    start >= 0 &&
-    end > start &&
-    end <= 8192
-  );
-}
-
 export function encodeMainMessage(message: MainMessage): { encoded: string } {
   // IINA 1.5.2 embeds the outer JSON in a native JavaScript template; keep its payload free of delimiters.
   return { encoded: encodeURIComponent(JSON.stringify(message)) };
-}
-
-export function decodeMainMessage(payload: unknown): MainMessage | undefined {
-  if (!record(payload) || typeof payload.encoded !== "string") return;
-  try {
-    const decoded = decodeURIComponent(payload.encoded);
-    return parseMainMessage(JSON.parse(decoded));
-  } catch {
-    return;
-  }
-}
-
-function parseMainMessage(value: unknown): MainMessage | undefined {
-  if (!record(value)) return;
-  if (value.type === "hello") return { type: "hello" };
-  if (
-    value.type === "presentation" &&
-    typeof value.replacePrimary === "boolean"
-  )
-    return { type: "presentation", replacePrimary: value.replacePrimary };
-  if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
-    return { type: "cue", cue: value.cue };
-  if (
-    value.type === "session" &&
-    (value.mode === "demo" || value.mode === "live") &&
-    (value.state === "signed-out" ||
-      value.state === "signing-in" ||
-      value.state === "signed-in")
-  )
-    return { type: "session", mode: value.mode, state: value.state };
-  if (value.type === "lookup" && isLookup(value.state))
-    return { type: "lookup", state: value.state };
 }
 
 function isCue(value: unknown): value is SubtitleCue {
@@ -166,6 +134,16 @@ function isCue(value: unknown): value is SubtitleCue {
     typeof value.id === "string" &&
     typeof value.text === "string" &&
     value.trackRole === "primary"
+  );
+}
+
+function isCandidateSave(value: unknown): value is CandidateSave {
+  return (
+    record(value) &&
+    (value.state === "saving" ||
+      value.state === "saved" ||
+      ((value.state === "rejected" || value.state === "unknown") &&
+        typeof value.message === "string"))
   );
 }
 
@@ -202,12 +180,34 @@ function isLookup(value: unknown): value is LookupView {
   );
 }
 
-function isCandidateSave(value: unknown): value is CandidateSave {
-  return (
-    record(value) &&
-    (value.state === "saving" ||
-      value.state === "saved" ||
-      ((value.state === "rejected" || value.state === "unknown") &&
-        typeof value.message === "string"))
-  );
+function parseMainMessage(value: unknown): MainMessage | undefined {
+  if (!record(value)) return;
+  if (value.type === "hello") return { type: "hello" };
+  if (
+    value.type === "presentation" &&
+    typeof value.replacePrimary === "boolean"
+  )
+    return { type: "presentation", replacePrimary: value.replacePrimary };
+  if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
+    return { type: "cue", cue: value.cue };
+  if (
+    value.type === "session" &&
+    (value.mode === "demo" || value.mode === "live") &&
+    (value.state === "signed-out" ||
+      value.state === "signing-in" ||
+      value.state === "signed-in")
+  )
+    return { type: "session", mode: value.mode, state: value.state };
+  if (value.type === "lookup" && isLookup(value.state))
+    return { type: "lookup", state: value.state };
+}
+
+export function decodeMainMessage(payload: unknown): MainMessage | undefined {
+  if (!record(payload) || typeof payload.encoded !== "string") return;
+  try {
+    const decoded = decodeURIComponent(payload.encoded);
+    return parseMainMessage(JSON.parse(decoded));
+  } catch {
+    return;
+  }
 }

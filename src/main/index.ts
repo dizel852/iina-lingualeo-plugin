@@ -21,24 +21,6 @@ const transport = createIinaTransport(iina.http, {
 const liveClient = createLinguaLeoClient(transport);
 const loginPrompt = createLoginPrompt(iina.standaloneWindow);
 const live = createLiveSession(liveClient, loginPrompt);
-const controller = createOverlayController({
-  readCue: () => readPrimarySample(mpv),
-  send: (message) =>
-    overlay.postMessage(overlayOutput, encodeMainMessage(message)),
-  onOverlayFailed: stopOverlay,
-  player: {
-    isPaused: () => mpv.getFlag("pause"),
-    pause: () => core.pause(),
-    resume: () => {
-      if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
-    },
-    isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
-    setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible)
-  },
-  pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
-  wordSetId: () => preferences.get("wordSetId"),
-  client: demo
-});
 
 let enabled = false;
 let windowOpen = false;
@@ -96,25 +78,6 @@ function readPreference() {
   sync();
 }
 
-const toggle = menu.item("Show LinguaLeo overlay", toggleOverlay);
-menu.addItem(toggle);
-
-let consumedPrimaryToggle = false;
-input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
-
-event.on("iina.window-loaded", handleWindowLoaded);
-event.on("iina.window-main.changed", handleWindowMainChanged);
-event.on("iina.plugin-overlay-loaded", handleOverlayLoaded);
-event.on("iina.file-loaded", handleFileLoaded);
-event.on("iina.file-started", endMedia);
-event.on("mpv.end-file", endMedia);
-event.on("mpv.pause.changed", controller.pauseChanged);
-event.on("mpv.sub-visibility.changed", controller.poll);
-event.on("mpv.sid.changed", controller.poll);
-event.on("mpv.seek", handleSeekStarted);
-event.on("mpv.playback-restart", handleSeekFinished);
-event.on("iina.window-will-close", handleWindowClosing);
-
 function toggleOverlay() {
   preferences.set("enabled", !enabled);
   preferences.sync();
@@ -139,6 +102,10 @@ function handleWindowMainChanged(main: boolean) {
   if (main) readPreference();
 }
 
+function handleOverlayMessage(payload: unknown) {
+  void controller.receive(payload).then(sync, controller.overlayFailed);
+}
+
 function handleOverlayLoaded() {
   if (surface === "unloaded") return;
   surface = "loaded";
@@ -146,10 +113,6 @@ function handleOverlayLoaded() {
   overlay.onMessage(overlayInput, handleOverlayMessage);
   controller.overlayLoaded();
   sync();
-}
-
-function handleOverlayMessage(payload: unknown) {
-  void controller.receive(payload).then(sync, controller.overlayFailed);
 }
 
 function handleFileLoaded() {
@@ -180,6 +143,44 @@ function handleWindowClosing() {
   controller.close();
   sync();
 }
+
+const controller = createOverlayController({
+  readCue: () => readPrimarySample(mpv),
+  send: (message) =>
+    overlay.postMessage(overlayOutput, encodeMainMessage(message)),
+  onOverlayFailed: stopOverlay,
+  player: {
+    isPaused: () => mpv.getFlag("pause"),
+    pause: () => core.pause(),
+    resume: () => {
+      if (!core.status.idle && !mpv.getFlag("eof-reached")) core.resume();
+    },
+    isPrimaryVisible: () => mpv.getFlag("sub-visibility"),
+    setPrimaryVisible: (visible) => mpv.set("sub-visibility", visible)
+  },
+  pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
+  wordSetId: () => preferences.get("wordSetId"),
+  client: demo
+});
+
+const toggle = menu.item("Show LinguaLeo overlay", toggleOverlay);
+menu.addItem(toggle);
+
+let consumedPrimaryToggle = false;
+input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
+
+event.on("iina.window-loaded", handleWindowLoaded);
+event.on("iina.window-main.changed", handleWindowMainChanged);
+event.on("iina.plugin-overlay-loaded", handleOverlayLoaded);
+event.on("iina.file-loaded", handleFileLoaded);
+event.on("iina.file-started", endMedia);
+event.on("mpv.end-file", endMedia);
+event.on("mpv.pause.changed", controller.pauseChanged);
+event.on("mpv.sub-visibility.changed", controller.poll);
+event.on("mpv.sid.changed", controller.poll);
+event.on("mpv.seek", handleSeekStarted);
+event.on("mpv.playback-restart", handleSeekFinished);
+event.on("iina.window-will-close", handleWindowClosing);
 
 if (core.window.loaded) {
   windowOpen = true;

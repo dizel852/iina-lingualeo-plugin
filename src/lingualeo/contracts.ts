@@ -20,6 +20,19 @@ export const lookupPayload = (text: string, langPair: LanguagePair) => ({
   }
 });
 
+function isCandidateImage(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (
+      url.origin === "https://contentcdn.lingualeo.com" &&
+      !url.username &&
+      !url.password
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function savePayload(entry: VocabularyEntry) {
   if (
     !entry.expression.trim() ||
@@ -49,19 +62,6 @@ export function savePayload(entry: VocabularyEntry) {
       }
     ]
   };
-}
-
-function isCandidateImage(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return (
-      url.origin === "https://contentcdn.lingualeo.com" &&
-      !url.username &&
-      !url.password
-    );
-  } catch {
-    return false;
-  }
 }
 
 function object(value: unknown): Record<string, unknown> | undefined {
@@ -147,18 +147,14 @@ export function parseLookup(body: unknown): LookupResult {
   return transcription ? { candidates, transcription } : { candidates };
 }
 
-export function validateSave(body: unknown, entry: VocabularyEntry): void {
-  const root = object(body);
-
-  if (root?.status === "error") throw new ApiError("application");
-  const rows = root?.data;
-  const item =
-    Array.isArray(rows) && rows.length === 1 ? object(rows[0]) : undefined;
-
-  if (root?.status !== "ok" || !item) throw new ApiError("invalid-response");
-  if (item.status === "error") throw new ApiError("application");
-  if (item.status !== "ok" || !matchesWord(item, entry))
-    throw new ApiError("invalid-response");
+function matchesList(
+  value: unknown,
+  matches: (row: Record<string, unknown> | undefined) => boolean
+): boolean {
+  return (
+    value === undefined ||
+    (Array.isArray(value) && value.some((row) => matches(object(row))))
+  );
 }
 
 function matchesWord(
@@ -183,12 +179,16 @@ function matchesWord(
   );
 }
 
-function matchesList(
-  value: unknown,
-  matches: (row: Record<string, unknown> | undefined) => boolean
-): boolean {
-  return (
-    value === undefined ||
-    (Array.isArray(value) && value.some((row) => matches(object(row))))
-  );
+export function validateSave(body: unknown, entry: VocabularyEntry): void {
+  const root = object(body);
+
+  if (root?.status === "error") throw new ApiError("application");
+  const rows = root?.data;
+  const item =
+    Array.isArray(rows) && rows.length === 1 ? object(rows[0]) : undefined;
+
+  if (root?.status !== "ok" || !item) throw new ApiError("invalid-response");
+  if (item.status === "error") throw new ApiError("application");
+  if (item.status !== "ok" || !matchesWord(item, entry))
+    throw new ApiError("invalid-response");
 }
