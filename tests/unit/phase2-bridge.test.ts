@@ -547,18 +547,17 @@ async function savesOnlyOnceAfterUnconfirmedWrite(outcome: string) {
     translation: "fixture",
     wordSetId: 42
   });
-  expect(send.mock.lastCall?.[0]).toMatchObject({
-    type: "lookup",
-    state: {
-      candidates: [
-        {
-          save: {
-            state: "unknown",
-            message: expect.stringContaining("Check")
-          }
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    type: "result",
+    completedCandidateId: "1",
+    candidates: [
+      {
+        save: {
+          state: "unknown",
+          message: expect.stringContaining("Check")
         }
-      ]
-    }
+      }
+    ]
   });
 }
 
@@ -613,7 +612,7 @@ test.each(["rejected", "unknown"] as const)(
     );
     expect(lookupUpdates(send).at(-1)).toMatchObject({
       type: "result",
-      saveLocked: true
+      completedCandidateId: state === "unknown" ? "0" : "1"
     });
 
     await controller.receive({ type: "close-lookup" });
@@ -642,6 +641,33 @@ test.each(["rejected", "unknown"] as const)(
     });
   }
 );
+
+test("an uncertain write locks the lookup even if publishing session status fails", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("How are you?");
+  wordSetId.mockReturnValue(42);
+  lookup.mockResolvedValue({
+    candidates: ["first", "second"].map((text, index) => ({
+      id: String(index),
+      text,
+      imageUrl: "private image metadata"
+    }))
+  });
+  await controller.receive(select(cue, 0, 12));
+  const result = lookupUpdates(send).at(-1);
+
+  if (result?.type !== "result") throw Error("missing lookup result");
+  const choice = { type: "save-translation", lookupId: result.lookupId };
+  add.mockResolvedValueOnce({ state: "unknown", reason: "timeout" });
+  send.mockImplementation((message) => {
+    if (message.type === "session") throw Error("WebView unavailable");
+  });
+  await expect(
+    controller.receive({ ...choice, candidateId: "0" })
+  ).rejects.toThrow("WebView unavailable");
+  await controller.receive({ ...choice, candidateId: "1" });
+  expect(add).toHaveBeenCalledTimes(1);
+});
 
 test("changing the word set dismisses the old lookup and a fresh choice saves to the new set", async () => {
   const {

@@ -230,8 +230,8 @@ export function createOverlayController({
       : undefined;
   }
 
-  const saveKey = (set: number, expression: string, translation: string) =>
-    JSON.stringify([set, expression, translation]);
+  const saveKey = ({ wordSetId, expression, translation }: VocabularyEntry) =>
+    JSON.stringify([wordSetId, expression, translation]);
 
   function postResult() {
     if (!currentResult) return;
@@ -246,7 +246,13 @@ export function createOverlayController({
           const save =
             set === undefined
               ? undefined
-              : saveStates.get(saveKey(set, view.expression, candidate.text));
+              : saveStates.get(
+                  saveKey({
+                    wordSetId: set,
+                    expression: view.expression,
+                    translation: candidate.text
+                  })
+                );
           return save ? { ...candidate, save } : candidate;
         })
       }
@@ -362,10 +368,10 @@ export function createOverlayController({
   }
 
   async function persistTranslation(
-    key: string,
-    states: typeof saveStates,
-    entry: VocabularyEntry
+    entry: VocabularyEntry,
+    states: typeof saveStates
   ) {
+    const key = saveKey(entry);
     const previous = states.get(key);
 
     if (client.session() !== "signed-in") {
@@ -373,7 +379,6 @@ export function createOverlayController({
         state: "rejected",
         message: "Sign in again before saving."
       });
-      postSession();
       return "rejected";
     }
     states.set(key, { state: "saving" });
@@ -391,8 +396,6 @@ export function createOverlayController({
       saved = { state: "unknown", reason: "unexpected-response" };
     }
     states.set(key, saveFeedback(saved));
-    if (isReady() && states === saveStates && saved.state !== "confirmed")
-      postSession();
     return saved.state;
   }
 
@@ -414,27 +417,34 @@ export function createOverlayController({
     if (savePending) return;
     const result = currentSaveLookup(lookupId);
 
-    if (result?.wordSetId === undefined || result.view.saveLocked) return;
+    if (result?.wordSetId === undefined || result.view.completedCandidateId)
+      return;
     const { view, wordSetId: set } = result;
     const candidate = view.candidates.find(({ id }) => id === candidateId);
 
     if (!candidate) return;
-    const key = saveKey(set, view.expression, candidate.text);
+    const entry = {
+      expression: view.expression,
+      translation: candidate.text,
+      wordSetId: set
+    };
+    const states = saveStates;
+    const previous = states.get(saveKey(entry));
 
-    if (!canSaveCandidate(saveStates.get(key))) return;
+    if (!canSaveCandidate(previous)) return;
+    let outcome: SaveResult["state"];
     savePending = true;
     try {
-      const outcome = await persistTranslation(key, saveStates, {
-        expression: view.expression,
-        translation: candidate.text,
-        wordSetId: set
-      });
-      if (currentSaveLookup(lookupId) === result && outcome !== "rejected")
-        view.saveLocked = true;
+      outcome = await persistTranslation(entry, states);
+      // Lock the originating popup before any bridge update can fail.
+      if (outcome !== "rejected") view.completedCandidateId = candidateId;
+      currentSaveLookup(lookupId);
     } finally {
       savePending = false;
     }
     postResult();
+    if (isReady() && states === saveStates && outcome !== "confirmed")
+      postSession();
   }
 
   function markReady() {

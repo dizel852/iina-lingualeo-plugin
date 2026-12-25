@@ -269,12 +269,3 @@ button:focus-visible {
 .save-feedback:where(:not(:empty)) {
   padding-top: 0.2rem;
 }
-
-.screen-reader {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}

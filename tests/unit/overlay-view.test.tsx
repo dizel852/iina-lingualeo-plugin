@@ -74,14 +74,35 @@ test("translation rows are the only save actions, with feedback and a popup-wide
     'data-state="saved" disabled="" title="Saved to LinguaLeo">Как поживаете?'
   );
   expect(html).not.toContain("Save selected");
-  for (const state of ["saveUnavailable", "saveLocked", "saving"] as const) {
-    expect(render({ ...lookup, [state]: true })).toContain(
+  for (const state of [
+    { saveUnavailable: true },
+    { completedCandidateId: "1" },
+    { saving: true }
+  ] as const) {
+    expect(render({ ...lookup, ...state })).toContain(
       'class="translation-row" disabled="">Как дела?'
     );
   }
-  expect(render({ ...lookup, saveUnavailable: true })).toContain(
-    "Set a destination word-set ID"
+  const empty = render({ ...lookup, candidates: [], saveUnavailable: true });
+  expect(empty).toContain("No translations found.");
+  expect(empty).toContain("Set a destination word-set ID");
+  const completed = render({
+    ...lookup,
+    completedCandidateId: "1",
+    candidates: [
+      {
+        id: "0",
+        text: "Как дела?",
+        save: { state: "rejected", message: "Rejected earlier." }
+      },
+      lookup.candidates[1],
+      { id: "2", text: "Как вы?", save: { state: "saved" } }
+    ]
+  });
+  expect(completed).toContain(
+    'role="status">Saved to LinguaLeo: Как поживаете?'
   );
+  expect(completed).not.toContain('role="status">Как дела?: Rejected earlier.');
   expect(render({ ...lookup, saving: true })).toContain(
     'role="status">Saving translation…'
   );

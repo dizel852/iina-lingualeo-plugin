@@ -219,25 +219,32 @@ function TranslationList({
 }) {
   const submitted = useRef<LookupView>(undefined);
 
-  if (!lookup.candidates.length)
-    return <p role="status">No translations found.</p>;
+  function saveFeedback() {
+    if (lookup.saveUnavailable)
+      return "Set a destination word-set ID in plugin Preferences to save.";
+    if (lookup.saving) return "Saving translation…";
+    const completed = lookup.candidates.find(
+      ({ id }) => id === lookup.completedCandidateId
+    );
 
-  const errors = new Set(
-    lookup.candidates.flatMap(({ text, save }) =>
-      save && "message" in save ? [`${text}: ${save.message}`] : []
-    )
-  );
-  const feedback = lookup.saving
-    ? "Saving translation…"
-    : [...errors].join(" ") ||
-      (lookup.saveUnavailable
-        ? "Set a destination word-set ID in plugin Preferences to save."
-        : "");
+    if (completed?.save?.state === "saved")
+      return `Saved to LinguaLeo: ${completed.text}`;
+    if (completed?.save?.state === "unknown")
+      return `${completed.text}: ${completed.save.message}`;
+    const errors = new Set(
+      lookup.candidates.flatMap(({ text, save }) =>
+        save && "message" in save ? [`${text}: ${save.message}`] : []
+      )
+    );
+    return [...errors].join(" ");
+  }
+
+  const feedback = saveFeedback();
   const saveDisabled =
     !signedIn ||
     !!lookup.saveUnavailable ||
     !!lookup.saving ||
-    !!lookup.saveLocked;
+    !!lookup.completedCandidateId;
 
   function saveTranslation(candidateId: string) {
     if (submitted.current === lookup) return;
@@ -274,21 +281,20 @@ function TranslationList({
             <TranslationIcon status={status} />
           )}
         </button>
-        {saved && (
-          <span className="screen-reader" role="status">
-            {savedLabel}: {text}
-          </span>
-        )}
       </li>
     );
   }
 
   return (
     <div className="translation-results">
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none. */}
-      <ul className="translations" role="list">
-        {lookup.candidates.map(renderTranslation)}
-      </ul>
+      {lookup.candidates.length ? (
+        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
+        <ul className="translations" role="list">
+          {lookup.candidates.map(renderTranslation)}
+        </ul>
+      ) : (
+        <p role="status">No translations found.</p>
+      )}
       <p className="save-feedback" role="status">
         {feedback}
       </p>

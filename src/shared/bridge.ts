@@ -51,7 +51,7 @@ export type LookupView =
       selection: CueRange;
       saveUnavailable?: true;
       saving?: true;
-      saveLocked?: true;
+      completedCandidateId?: string;
       candidates: readonly { id: string; text: string; save?: CandidateSave }[];
     };
 
@@ -168,7 +168,8 @@ function isLookup(value: unknown): value is LookupView {
     isCueRange(value.selection) &&
     (value.saveUnavailable === undefined || value.saveUnavailable === true) &&
     (value.saving === undefined || value.saving === true) &&
-    (value.saveLocked === undefined || value.saveLocked === true) &&
+    (value.completedCandidateId === undefined ||
+      typeof value.completedCandidateId === "string") &&
     (value.transcription === undefined ||
       typeof value.transcription === "string") &&
     Array.isArray(value.candidates) &&
