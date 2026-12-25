@@ -12,7 +12,6 @@ import {
   canSaveCandidate,
   type CandidateSave,
   type CueRange,
-  type LookupMode,
   type LookupView,
   type MainMessage,
   type OverlayMessage,
@@ -101,11 +100,9 @@ export function createOverlayController({
   player,
   pauseOnLookup,
   wordSetId,
-  client: initialClient
+  client
 }: ControllerOptions) {
   const playback = createPlaybackInteraction(player);
-  let client = initialClient;
-  let mode: LookupMode = "demo";
   let enabled = false;
   let active = false;
   let readiness: "unloaded" | "waiting" | "ready" = "unloaded";
@@ -131,7 +128,6 @@ export function createOverlayController({
   const postSession = () =>
     send({
       type: "session",
-      mode,
       state: signingIn ? "signing-in" : client.session()
     });
 
@@ -228,7 +224,7 @@ export function createOverlayController({
   }
 
   function destination() {
-    const value = mode === "demo" ? 3 : wordSetId();
+    const value = wordSetId();
     return typeof value === "number" && Number.isSafeInteger(value) && value > 0
       ? value
       : undefined;
@@ -518,13 +514,6 @@ export function createOverlayController({
       if (!playback.hideOwnedPrimary()) return false;
       pollSafely();
       return true;
-    },
-    setClient(next: LookupSession, nextMode: LookupMode) {
-      if (next === client) return;
-      signOut();
-      client = next;
-      mode = nextMode;
-      if (isReady()) postSession();
     },
     setReplacePrimary(value: boolean) {
       if (replacePrimary === value) return;

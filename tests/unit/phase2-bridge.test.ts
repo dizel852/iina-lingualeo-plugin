@@ -23,7 +23,7 @@ const select = (cue: SubtitleCue | undefined, start: number, end: number) => ({
   end
 });
 
-function setup(mode: "demo" | "live" = "demo") {
+function setup() {
   let sample: { text: string; track: string; start?: number } | null = null;
   const readCue = vi.fn(() => sample);
   const send = vi.fn<(message: MainMessage) => void>();
@@ -68,12 +68,10 @@ function setup(mode: "demo" | "live" = "demo") {
     client,
     wordSetId
   });
-  if (mode === "live") controller.setClient({ ...client }, mode);
   controller.setReplacePrimary(true);
   controller.overlayLoaded();
   return {
     controller,
-    client,
     send,
     session,
     signIn,
@@ -137,6 +135,16 @@ test("the Swift-to-WebView envelope carries only safe template-literal character
   expect(
     decodeMainMessage({
       encoded: encodeURIComponent('{"type":"cue","cue":{"id":"1","text":42}}')
+    })
+  ).toBeUndefined();
+});
+
+test("the bridge carries sign-in progress and rejects invalid session states", () => {
+  const message = { type: "session", state: "signing-in" } as const;
+  expect(decodeMainMessage(encodeMainMessage(message))).toEqual(message);
+  expect(
+    decodeMainMessage({
+      encoded: encodeURIComponent('{"type":"session","state":"invalid"}')
     })
   ).toBeUndefined();
 });
@@ -251,7 +259,7 @@ test("a failed overlay cannot become ready again before a new load", async () =>
   expect(actualCue(send.mock.calls)?.text).toBe("How are you?");
 });
 
-test("demo sign-in and explicitly requested lookup expose renderable fields only", async () => {
+test("sign-in and explicitly requested lookup expose renderable fields only", async () => {
   const { controller, send, session, signIn, lookup, signOut, useCue } =
     setup();
   controller.setEnabled(true);
@@ -274,6 +282,7 @@ test("demo sign-in and explicitly requested lookup expose renderable fields only
       context: " How are you? ",
       selection: { cueId: cue?.id, start: 1, end: 12 },
       transcription: undefined,
+      saveUnavailable: true,
       candidates: [{ id: "1", text: "fixture" }]
     }
   });
@@ -389,7 +398,6 @@ test("a lookup after session expiry updates the overlay sign-in control", async 
   await controller.receive({ type: "ready" });
   expect(send).toHaveBeenCalledWith({
     type: "session",
-    mode: "demo",
     state: "signed-in"
   });
 
@@ -398,7 +406,6 @@ test("a lookup after session expiry updates the overlay sign-in control", async 
   expect(lookup).not.toHaveBeenCalled();
   expect(send).toHaveBeenCalledWith({
     type: "session",
-    mode: "demo",
     state: "signed-out"
   });
 });
@@ -422,35 +429,42 @@ test("a current lookup rejection shows the provider error for the selected expre
   });
 });
 
-test.each(["unchanged", "replaced", "switched away and back"])(
-  "a dismissed lookup can report session expiry only if the client stayed current (%s)",
+test.each(["unchanged", "signed out", "signed out and back in"])(
+  "a dismissed lookup can report session expiry only for the same sign-in (%s)",
   async function reportsExpiryOnlyForCurrentSession(change) {
-    const { controller, client, send, session, lookup, cue } =
+    const { controller, send, session, signIn, lookup, cue } =
       await setupSignedInCue("How are you?");
     const reply = deferLookup(lookup);
     const pending = controller.receive(select(cue, 0, 3));
     await controller.receive({ type: "close-lookup" });
     if (change !== "unchanged") {
-      controller.setClient({ ...client, session: () => "signed-in" }, "live");
-      if (change === "switched away and back")
-        controller.setClient(client, "demo");
+      session.mockReturnValue("signed-out");
+      await controller.receive({ type: "sign-out" });
+    }
+    if (change === "signed out and back in") {
+      signIn.mockImplementationOnce(async () => {
+        session.mockReturnValue("signed-in");
+      });
+      await controller.receive({ type: "sign-in" });
+      expect(send).toHaveBeenLastCalledWith({
+        type: "session",
+        state: "signed-in"
+      });
     }
     send.mockClear();
 
-    session.mockReturnValue("signed-out");
+    if (change === "unchanged") session.mockReturnValue("signed-out");
     reply.reject(new ApiError("sign-in-required", 401));
     await pending;
 
     expect(send.mock.calls).toEqual(
-      change === "unchanged"
-        ? [[{ type: "session", mode: "demo", state: "signed-out" }]]
-        : []
+      change === "unchanged" ? [[{ type: "session", state: "signed-out" }]] : []
     );
   }
 );
 
 test("a failed save progress publish sends no write and a fresh selection can save after reopening", async () => {
-  const { controller, session, useCue, send, add, wordSetId } = setup("live");
+  const { controller, session, useCue, send, add, wordSetId } = setup();
   useCue("How are you?");
   wordSetId.mockReturnValue(42);
   session.mockReturnValue("signed-in");
@@ -501,7 +515,8 @@ test("a failed save progress publish sends no write and a fresh selection can sa
 });
 
 async function savesOnlyOnceAfterUnconfirmedWrite(outcome: string) {
-  const { controller, session, useCue: setCue, send, add } = setup();
+  const { controller, session, useCue: setCue, send, add, wordSetId } = setup();
+  wordSetId.mockReturnValue(42);
   setCue("How are you?");
   controller.setEnabled(true);
   controller.mediaLoaded();
@@ -528,7 +543,7 @@ async function savesOnlyOnceAfterUnconfirmedWrite(outcome: string) {
   expect(add).toHaveBeenCalledExactlyOnceWith({
     expression: "How are you?",
     translation: "fixture",
-    wordSetId: 3
+    wordSetId: 42
   });
   expect(send.mock.lastCall?.[0]).toMatchObject({
     type: "lookup",
@@ -553,8 +568,9 @@ test.each(["unknown", "throws"])(
 test.each(["rejected", "unknown"] as const)(
   "a batch stops on %s, preserving earlier confirmations and untouched rows",
   async function stopsBatch(state) {
-    const { controller, send, cue, lookup, add } =
+    const { controller, send, cue, lookup, add, wordSetId } =
       await setupSignedInCue("How are you?");
+    wordSetId.mockReturnValue(42);
     lookup.mockResolvedValueOnce({
       candidates: ["first", "first", "second", "third"].map((text, index) => ({
         id: String(index),
@@ -613,7 +629,7 @@ test("changing the word set dismisses the old lookup and a fresh choice saves to
     useCue,
     pause,
     resume
-  } = setup("live");
+  } = setup();
   useCue("How are you?");
   wordSetId.mockReturnValue(42);
   session.mockReturnValue("signed-in");
@@ -693,7 +709,7 @@ test.each([
   "a pending save stops and leaves no stale popup after %s",
   async function cancelsBatch(change) {
     const { controller, session, useCue, send, add, lookup, wordSetId } =
-      setup("live");
+      setup();
     useCue("How are you?");
     wordSetId.mockReturnValue(42);
     session.mockReturnValue("signed-in");
@@ -737,7 +753,7 @@ test.each([
 );
 
 test("a live save requires a destination, stays exclusive across reload, and cannot reopen a dismissed popup", async () => {
-  const { controller, session, useCue, send, add, wordSetId } = setup("live");
+  const { controller, session, useCue, send, add, wordSetId } = setup();
   useCue("How are you?");
   controller.setEnabled(true);
   controller.mediaLoaded();
@@ -970,6 +986,7 @@ test("a lookup keeps its frozen original cue as the same track advances", async 
       context: "First cue.",
       selection: { cueId: "1", start: 0, end: 5 },
       transcription: undefined,
+      saveUnavailable: true,
       candidates: []
     }
   });

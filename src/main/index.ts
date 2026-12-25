@@ -4,23 +4,21 @@ import {
   overlayInput,
   overlayOutput
 } from "../shared/bridge";
-import { createDemoSession } from "./demo-session";
 import { createIinaTransport } from "./iina-transport";
-import { createLiveSession } from "./live-session";
+import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
-const demo = createDemoSession();
 const transport = createIinaTransport(iina.http, {
   allowSave: true,
   report: (operation, status) =>
     iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
 });
-const liveClient = createLinguaLeoClient(transport);
+const client = createLinguaLeoClient(transport);
 const loginPrompt = createLoginPrompt(iina.standaloneWindow);
-const live = createLiveSession(liveClient, loginPrompt);
+const session = createLinguaLeoSession(client, loginPrompt);
 
 let enabled = false;
 let windowOpen = false;
@@ -79,8 +77,6 @@ function withOverlayFallback<Args extends unknown[]>(
 
 function readPreference() {
   enabled = preferences.get("enabled") === true;
-  const liveLookup = preferences.get("liveLookup") === true;
-  controller.setClient(liveLookup ? live : demo, liveLookup ? "live" : "demo");
   toggle.selected = enabled;
   if (!enabled) controller.setEnabled(false);
   controller.setPauseOnHover(preferences.get("pauseOnHover") === true);
@@ -172,7 +168,7 @@ const controller = createOverlayController({
   },
   pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
   wordSetId: () => preferences.get("wordSetId"),
-  client: demo
+  client: session
 });
 
 const toggle = menu.item(

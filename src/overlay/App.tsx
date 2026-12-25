@@ -17,20 +17,16 @@ import {
   canSaveCandidate,
   type CandidateSave,
   type CueRange,
-  type LookupMode,
   type LookupView,
-  type MainMessage,
-  type OverlayMessage
+  type OverlayMessage,
+  type SessionState
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
-
-type SessionState = Extract<MainMessage, { type: "session" }>["state"];
 
 interface AppProps {
   cue: SubtitleCue | null;
   replacePrimary?: boolean;
   session: SessionState;
-  mode?: LookupMode;
   lookup: LookupView;
   send(message: OverlayMessage): void;
 }
@@ -219,12 +215,10 @@ function TranslationIcon({
 
 function TranslationList({
   lookup,
-  demo,
   signedIn,
   send
 }: {
   lookup: Extract<LookupView, { type: "result" }>;
-  demo: boolean;
   signedIn: boolean;
   send: AppProps["send"];
 }) {
@@ -232,13 +226,7 @@ function TranslationList({
   const [draft, setDraft] = useState(() => new Set<string>());
 
   if (!lookup.candidates.length)
-    return (
-      <p role="status">
-        {demo
-          ? "No demo translations. Try selecting ‘how are you’."
-          : "No translations found."}
-      </p>
-    );
+    return <p role="status">No translations found.</p>;
 
   const errors = new Set(
     lookup.candidates.flatMap(({ text, save }) =>
@@ -288,7 +276,7 @@ function TranslationList({
     const saved = status === "saved";
     const uncertain = status === "unknown";
     const selected = saved || (!uncertain && draft.has(text));
-    const savedLabel = demo ? "Demo saved" : "Saved to LinguaLeo";
+    const savedLabel = "Saved to LinguaLeo";
     const title =
       save && "message" in save ? save.message : saved ? savedLabel : undefined;
 
@@ -338,34 +326,22 @@ function TranslationList({
   );
 }
 
-function AccountControl({
-  demo,
-  session,
-  send
-}: Pick<AppProps, "session" | "send"> & { demo: boolean }) {
+function AccountControl({ session, send }: Pick<AppProps, "session" | "send">) {
   return (
     <div className="account">
       <button
         type="button"
         data-clickable
-        title={
-          demo
-            ? "Offline demo. No account is accessed or modified."
-            : "Plugin sign-out does not clear IINA’s native cookies."
-        }
+        title="Plugin sign-out does not clear IINA’s native cookies."
         onClick={() =>
           send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
         }
       >
         {session === "signed-in"
-          ? demo
-            ? "Sign out of demo"
-            : "Sign out of plugin"
+          ? "Sign out of plugin"
           : session === "signing-in"
             ? "Cancel sign-in"
-            : demo
-              ? "Sign in to demo"
-              : "Sign in to LinguaLeo"}
+            : "Sign in to LinguaLeo"}
       </button>
     </div>
   );
@@ -397,11 +373,9 @@ export function App({
   cue,
   replacePrimary = false,
   session,
-  mode = "demo",
   lookup,
   send
 }: AppProps) {
-  const demo = mode === "demo";
   const popupOpen = lookup.type !== "idle";
   const selection =
     popupOpen && lookup.selection?.cueId === cue?.id
@@ -510,7 +484,7 @@ export function App({
         if (event.pointerType === "mouse") endHover();
       }}
     >
-      <AccountControl demo={demo} session={session} send={send} />
+      <AccountControl session={session} send={send} />
       {cue && (
         <SubtitleWords
           key={cue.id}
@@ -561,7 +535,6 @@ export function App({
               <TranslationList
                 key={lookup.lookupId}
                 lookup={lookup}
-                demo={demo}
                 signedIn={session === "signed-in"}
                 send={send}
               />

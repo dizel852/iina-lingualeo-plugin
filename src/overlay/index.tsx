@@ -4,10 +4,10 @@ import type { SubtitleCue } from "../domain/subtitle";
 import {
   decodeMainMessage,
   type LookupView,
-  type MainMessage,
   type OverlayMessage,
   overlayInput,
   overlayOutput,
+  type SessionState,
   type WebViewBridge
 } from "../shared/bridge";
 import { App } from "./App";
@@ -20,13 +20,7 @@ const send = (message: OverlayMessage) =>
 function Overlay() {
   const [cue, setCue] = useState<SubtitleCue | null>(null);
   const [replacePrimary, setReplacePrimary] = useState(false);
-  const [session, setSession] = useState<
-    Extract<MainMessage, { type: "session" }>
-  >({
-    type: "session",
-    mode: "demo",
-    state: "signed-out"
-  });
+  const [session, setSession] = useState<SessionState>("signed-out");
   const [lookup, setLookup] = useState<LookupView>({ type: "idle" });
 
   useEffect(() => {
@@ -37,7 +31,7 @@ function Overlay() {
       if (message?.type === "cue") setCue(message.cue);
       if (message?.type === "presentation")
         setReplacePrimary(message.replacePrimary);
-      if (message?.type === "session") setSession(message);
+      if (message?.type === "session") setSession(message.state);
       if (message?.type === "lookup") setLookup(message.state);
     }
 
@@ -53,8 +47,7 @@ function Overlay() {
     <App
       cue={cue}
       replacePrimary={replacePrimary}
-      session={session.state}
-      mode={session.mode}
+      session={session}
       lookup={lookup}
       send={send}
     />

@@ -27,26 +27,20 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
 });
 
 test.each([
-  ["demo", "signed-out", "Sign in to demo"],
-  ["demo", "signed-in", "Sign out of demo"],
-  ["live", "signed-out", "Sign in to LinguaLeo"],
-  ["live", "signed-in", "Sign out of plugin"],
-  ["live", "signing-in", "Cancel sign-in"]
-] as const)(
-  "renders the account action for %s / %s",
-  (mode, session, label) => {
-    const html = renderToStaticMarkup(
-      <App
-        cue={null}
-        mode={mode}
-        session={session}
-        lookup={{ type: "idle" }}
-        send={vi.fn()}
-      />
-    );
-    expect(html).toContain(`>${label}</button>`);
-  }
-);
+  ["signed-out", "Sign in to LinguaLeo"],
+  ["signed-in", "Sign out of plugin"],
+  ["signing-in", "Cancel sign-in"]
+] as const)("renders the account action for %s", (session, label) => {
+  const html = renderToStaticMarkup(
+    <App
+      cue={null}
+      session={session}
+      lookup={{ type: "idle" }}
+      send={vi.fn()}
+    />
+  );
+  expect(html).toContain(`>${label}</button>`);
+});
 
 test("loading highlights the selected words and both intervening spaces", () => {
   const html = render({
@@ -78,7 +72,7 @@ test("renders full-row translation toggles and a separate save action", () => {
     'class="translation-row" aria-pressed="false">Как дела?'
   );
   expect(render(lookup)).toContain(
-    'aria-pressed="true" disabled="" title="Demo saved">Как поживаете?'
+    'aria-pressed="true" disabled="" title="Saved to LinguaLeo">Как поживаете?'
   );
   expect(render(lookup)).toContain('aria-disabled="true">Save selected');
   const lookupOnly = render({ ...lookup, saveUnavailable: true });
