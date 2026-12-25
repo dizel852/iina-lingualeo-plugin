@@ -91,6 +91,24 @@ function hasSubtitleWords(text: string) {
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
+type SelectedExpression = NonNullable<ReturnType<typeof selectExpression>>;
+
+function buildLookupResult(
+  lookupId: number,
+  { expression, context }: SelectedExpression,
+  selection: CueRange,
+  result: LookupResult
+): ResultView {
+  return {
+    type: "result",
+    lookupId,
+    expression,
+    context,
+    selection,
+    transcription: result.transcription,
+    candidates: result.candidates.map(({ id, text }) => ({ id, text }))
+  };
+}
 
 export function createOverlayController({
   readCue,
@@ -256,23 +274,34 @@ export function createOverlayController({
     });
   }
 
-  async function requestLookup(
-    { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
-    range: CueRange
+  function refreshCueAndCheckLookup(request: number) {
+    if (request !== lookupGeneration) return false;
+    poll();
+    return request === lookupGeneration;
+  }
+
+  function postLookupError(
+    message: string,
+    expression: string,
+    selection: CueRange
   ) {
+    send({
+      type: "lookup",
+      state: { type: "error", message, expression, selection }
+    });
+  }
+
+  async function requestLookup(selection: SelectedExpression, range: CueRange) {
     const request = ++lookupGeneration;
+    const { expression } = selection;
     resultView = undefined;
     if (client.session() !== "signed-in") {
       postSession();
-      send({
-        type: "lookup",
-        state: {
-          type: "error",
-          message: "Sign in before looking up a subtitle.",
-          expression,
-          selection: range
-        }
-      });
+      postLookupError(
+        "Sign in before looking up a subtitle.",
+        expression,
+        range
+      );
       return;
     }
     if (pauseOnLookup()) playback.beginLookup();
@@ -283,36 +312,18 @@ export function createOverlayController({
     try {
       const result = await client.lookup(expression);
 
-      if (request !== lookupGeneration) return;
-      poll();
-      if (request !== lookupGeneration) return;
-      const candidates = result.candidates.map(({ id, text }) => ({
-        id,
-        text
-      }));
-      resultView = {
-        type: "result",
-        lookupId: request,
-        expression,
-        context,
-        selection: range,
-        transcription: result.transcription,
-        candidates
-      };
+      if (!refreshCueAndCheckLookup(request)) return;
+      resultView = buildLookupResult(request, selection, range, result);
       resultSet = destination();
       postResult();
     } catch (error) {
       if (request !== lookupGeneration) return;
       postSession();
-      send({
-        type: "lookup",
-        state: {
-          type: "error",
-          message: failureMessage(error, "Lookup failed."),
-          expression,
-          selection: range
-        }
-      });
+      postLookupError(
+        failureMessage(error, "Lookup failed."),
+        expression,
+        range
+      );
     }
   }
 
