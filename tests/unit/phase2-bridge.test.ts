@@ -556,6 +556,78 @@ test.each(["unknown", "throws"])("saves only once (%s)", async (outcome) => {
   });
 });
 
+test("changing the word set dismisses the old lookup and a fresh choice saves to the new set", async () => {
+  const {
+    controller,
+    send,
+    session,
+    lookup,
+    add,
+    wordSetId,
+    useCue,
+    pause,
+    resume
+  } = setup("live");
+  useCue("How are you?");
+  wordSetId.mockReturnValue(42);
+  session.mockReturnValue("signed-in");
+  lookup.mockResolvedValue({
+    candidates: [
+      {
+        id: "1",
+        text: "first translation",
+        imageUrl: "private image metadata"
+      },
+      {
+        id: "2",
+        text: "chosen translation",
+        imageUrl: "private image metadata"
+      }
+    ]
+  });
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  const selection = select(actualCue(send.mock.calls), 0, 12);
+  await controller.receive(selection);
+  const initial = lookupUpdates(send).at(-1);
+
+  if (initial?.type !== "result") throw Error("missing initial lookup result");
+  const choice = {
+    type: "save-translation",
+    lookupId: initial.lookupId,
+    candidateId: "2"
+  };
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(resume).not.toHaveBeenCalled();
+
+  wordSetId.mockReturnValue(43);
+  await controller.receive(choice);
+  expect(add).not.toHaveBeenCalled();
+  expect(lookupUpdates(send).at(-1)).toEqual({ type: "idle" });
+  expect(pause).toHaveBeenCalledTimes(1);
+  expect(resume).toHaveBeenCalledTimes(1);
+
+  wordSetId.mockReturnValue(42);
+  await controller.receive(choice);
+  expect(add).not.toHaveBeenCalled();
+  expect(resume).toHaveBeenCalledTimes(1);
+
+  wordSetId.mockReturnValue(43);
+  await controller.receive(selection);
+  const fresh = lookupUpdates(send).at(-1);
+
+  if (fresh?.type !== "result") throw Error("missing fresh lookup result");
+  await controller.receive({ ...choice, lookupId: fresh.lookupId });
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "How are you?",
+    translation: "chosen translation",
+    wordSetId: 43
+  });
+  expect(pause).toHaveBeenCalledTimes(2);
+  expect(resume).toHaveBeenCalledTimes(1);
+});
+
 test("a live save requires a destination, stays exclusive across reload, and cannot reopen a dismissed popup", async () => {
   const { controller, session, useCue, send, add, wordSetId } = setup("live");
   useCue("How are you?");
