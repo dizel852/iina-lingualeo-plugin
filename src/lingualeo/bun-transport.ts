@@ -2,7 +2,7 @@ import { ApiError, endpoints, type Transport } from "./transport";
 
 export function createBunTransport(
   fetchRequest = fetch,
-  timeoutMs = 10_000,
+  timeoutMs = 10_000
 ): Transport {
   return async ({ url, method, headers, body }) => {
     if (!Object.values(endpoints).includes(url) || method !== "POST")
@@ -14,7 +14,7 @@ export function createBunTransport(
         headers,
         body,
         signal,
-        redirect: "error",
+        redirect: "error"
       });
       const date = response.headers.get("date") ?? undefined;
       return { status: response.status, text: await response.text(), date };
