@@ -241,7 +241,7 @@ test.each([false, true])(
 
 test.each(["seek completion", "disabling via preferences"])(
   "a post failure during %s restores native subtitles and allows a fresh overlay",
-  async (trigger) => {
+  async function restoresOverlayAfterPostFailure(trigger) {
     vi.useFakeTimers();
     let text = "First cue";
     let visible = true;

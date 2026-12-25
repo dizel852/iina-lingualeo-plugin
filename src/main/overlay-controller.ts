@@ -266,12 +266,21 @@ export function createOverlayController({
     }
   }
 
+  function refreshSessionAfterLookupFailure(request: number) {
+    // A stale failure only needs to report expiry of the session it used.
+    if (
+      isReady() &&
+      (request === lookupGeneration || client.session() === "signed-out")
+    )
+      postSession();
+  }
+
   async function requestLookup(
     { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
     range: CueRange
   ) {
     const request = ++lookupGeneration;
-    const requestAuth = authGeneration;
+    const authGenerationAtRequest = authGeneration;
     currentResult = undefined;
     if (client.session() !== "signed-in") {
       postSession();
@@ -294,9 +303,8 @@ export function createOverlayController({
     const reply = await fetchLookup(expression);
 
     if (request === lookupGeneration) poll();
-    // A stale popup can still belong to the current sign-in session.
-    if (requestAuth !== authGeneration) return;
-    if ("error" in reply && isReady()) postSession();
+    if (authGenerationAtRequest !== authGeneration) return;
+    if ("error" in reply) refreshSessionAfterLookupFailure(request);
     if (request !== lookupGeneration) return;
     if ("error" in reply) {
       send({

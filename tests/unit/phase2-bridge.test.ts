@@ -95,6 +95,17 @@ function setup(mode: "demo" | "live" = "demo") {
   };
 }
 
+async function setupSignedInCue(text: string) {
+  const fixture = setup();
+  const { controller, session, send, useCue: setCue } = fixture;
+  setCue(text);
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  return { ...fixture, cue: actualCue(send.mock.calls) };
+}
+
 function lookupUpdates(send: ReturnType<typeof setup>["send"]) {
   return send.mock.calls.flatMap(([message]) =>
     message.type === "lookup" ? [message.state] : []
@@ -155,14 +166,9 @@ test.each([
 });
 
 test("a cue is interactive at 8192 UTF-16 code units but not at 8193", async () => {
-  const { controller, send, session, lookup, useCue } = setup();
   const text = `${" ".repeat(8190)}𐐀`;
-  useCue(text);
-  controller.setEnabled(true);
-  controller.mediaLoaded();
-  session.mockReturnValue("signed-in");
-  await controller.receive({ type: "ready" });
-  const cue = actualCue(send.mock.calls);
+  const { controller, send, lookup, useCue, cue } =
+    await setupSignedInCue(text);
   expect(cue?.text).toBe(text);
   await controller.receive(select(cue, 8190, 8192));
   expect(lookup).toHaveBeenCalledExactlyOnceWith("𐐀");
@@ -173,13 +179,7 @@ test("a cue is interactive at 8192 UTF-16 code units but not at 8193", async () 
 });
 
 test("only a valid range on the current cue can look up a word without its punctuation", async () => {
-  const { controller, send, session, lookup, useCue } = setup();
-  useCue("“𐐀!”");
-  controller.setEnabled(true);
-  controller.mediaLoaded();
-  session.mockReturnValue("signed-in");
-  await controller.receive({ type: "ready" });
-  const cue = actualCue(send.mock.calls);
+  const { controller, lookup, cue } = await setupSignedInCue("“𐐀!”");
   const beyondCue = select(cue, 1, 6);
   expect(parseOverlayMessage(beyondCue)).toEqual(beyondCue);
   await controller.receive(beyondCue);
@@ -404,13 +404,8 @@ test("a lookup after session expiry updates the overlay sign-in control", async 
 });
 
 test("a current lookup rejection shows the provider error for the selected expression", async () => {
-  const { controller, send, session, lookup, useCue } = setup();
-  useCue("How are you?");
-  controller.setEnabled(true);
-  controller.mediaLoaded();
-  session.mockReturnValue("signed-in");
-  await controller.receive({ type: "ready" });
-  const cue = actualCue(send.mock.calls);
+  const { controller, send, lookup, cue } =
+    await setupSignedInCue("How are you?");
   const reply = deferLookup(lookup);
   const pending = controller.receive(select(cue, 0, 3));
   reply.reject(new ApiError("timeout"));
@@ -429,17 +424,11 @@ test("a current lookup rejection shows the provider error for the selected expre
 
 test.each(["unchanged", "replaced", "switched away and back"])(
   "a dismissed lookup can report session expiry only if the client stayed current (%s)",
-  async (change) => {
-    const { controller, client, send, session, lookup, useCue } = setup();
-    useCue("How are you?");
-    controller.setEnabled(true);
-    controller.mediaLoaded();
-    session.mockReturnValue("signed-in");
-    await controller.receive({ type: "ready" });
+  async function reportsExpiryOnlyForCurrentSession(change) {
+    const { controller, client, send, session, lookup, cue } =
+      await setupSignedInCue("How are you?");
     const reply = deferLookup(lookup);
-    const pending = controller.receive(
-      select(actualCue(send.mock.calls), 0, 3)
-    );
+    const pending = controller.receive(select(cue, 0, 3));
     await controller.receive({ type: "close-lookup" });
     if (change !== "unchanged") {
       controller.setClient({ ...client, session: () => "signed-in" }, "live");
@@ -511,9 +500,9 @@ test("a failed save progress publish sends no write and a fresh selection can sa
   });
 });
 
-test.each(["unknown", "throws"])("saves only once (%s)", async (outcome) => {
-  const { controller, session, useCue, send, add } = setup();
-  useCue("How are you?");
+async function savesOnlyOnceAfterUnconfirmedWrite(outcome: string) {
+  const { controller, session, useCue: setCue, send, add } = setup();
+  setCue("How are you?");
   controller.setEnabled(true);
   controller.mediaLoaded();
   await controller.receive({ type: "ready" });
@@ -554,7 +543,12 @@ test.each(["unknown", "throws"])("saves only once (%s)", async (outcome) => {
       ]
     }
   });
-});
+}
+
+test.each(["unknown", "throws"])(
+  "saves only once (%s)",
+  savesOnlyOnceAfterUnconfirmedWrite
+);
 
 test("changing the word set dismisses the old lookup and a fresh choice saves to the new set", async () => {
   const {
@@ -715,7 +709,7 @@ test("a live save requires a destination, stays exclusive across reload, and can
 
 test.each(["seek", "file change"])(
   "a %s empties the cue and invalidates a pending lookup",
-  async (change) => {
+  async function invalidatesLookupOnPlaybackChange(change) {
     const { controller, send, session, lookup, useCue, resume } = setup();
     controller.setEnabled(true);
     controller.mediaLoaded();
@@ -745,20 +739,13 @@ test.each(["seek", "file change"])(
 );
 
 test("rapid reselection and close while pending cannot replace a newer popup or change playback on completion", async () => {
-  const { controller, send, session, lookup, useCue, pause, resume } = setup();
-  useCue("How are you?");
-  controller.setEnabled(true);
-  controller.mediaLoaded();
-  await controller.receive({ type: "ready" });
-  const cue = actualCue(send.mock.calls);
-  session.mockReturnValue("signed-in");
+  const { controller, send, lookup, pause, resume, cue } =
+    await setupSignedInCue("How are you?");
   const initialReply = deferLookup(lookup);
   const latestReply = deferLookup(lookup);
   const initial = controller.receive(select(cue, 0, 3));
   send.mockClear();
   const latest = controller.receive(select(cue, 4, 11));
-  initialReply.reject(new ApiError("timeout"));
-  await initial;
   expect(lookupUpdates(send)).toEqual([
     {
       type: "loading",
@@ -766,6 +753,11 @@ test("rapid reselection and close while pending cannot replace a newer popup or 
       selection: { cueId: cue?.id, start: 4, end: 11 }
     }
   ]);
+  send.mockClear();
+  initialReply.reject(new ApiError("timeout"));
+  await initial;
+  expect(send).not.toHaveBeenCalled();
+
   await controller.receive({ type: "close-lookup" });
   latestReply.resolve({ candidates: [] });
   await latest;
@@ -813,17 +805,11 @@ test("native primary stays hidden across cue changes, gaps and seeks on the same
 
 test.each(["resolves", "rejects"])(
   "the new primary cue replaces the popup when a lookup %s before the next poll",
-  async (outcome) => {
-    const { controller, send, session, lookup, useCue } = setup();
-    useCue("First cue.");
-    controller.setEnabled(true);
-    controller.mediaLoaded();
-    session.mockReturnValue("signed-in");
-    await controller.receive({ type: "ready" });
+  async function replacesPopupWhenTrackChanges(outcome) {
+    const { controller, send, lookup, useCue, cue } =
+      await setupSignedInCue("First cue.");
     const reply = deferLookup(lookup);
-    const pending = controller.receive(
-      select(actualCue(send.mock.calls), 0, 5)
-    );
+    const pending = controller.receive(select(cue, 0, 5));
     send.mockClear();
 
     useCue("New primary cue.", "2");
@@ -837,14 +823,10 @@ test.each(["resolves", "rejects"])(
 );
 
 test("failure to publish a cue at lookup completion is not a provider error", async () => {
-  const { controller, send, session, lookup, useCue } = setup();
-  useCue("First cue.");
-  controller.setEnabled(true);
-  controller.mediaLoaded();
-  session.mockReturnValue("signed-in");
-  await controller.receive({ type: "ready" });
+  const { controller, send, lookup, useCue, cue } =
+    await setupSignedInCue("First cue.");
   const reply = deferLookup(lookup);
-  const pending = controller.receive(select(actualCue(send.mock.calls), 0, 5));
+  const pending = controller.receive(select(cue, 0, 5));
   send.mockClear();
   send.mockImplementationOnce(() => {
     throw new Error("Could not publish cue.");

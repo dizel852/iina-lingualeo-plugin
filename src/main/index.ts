@@ -68,7 +68,7 @@ function stopOverlay() {
 function withOverlayFallback<Args extends unknown[]>(
   handle: (...args: Args) => void
 ) {
-  return (...args: Args) => {
+  return function handleWithOverlayFallback(...args: Args) {
     try {
       handle(...args);
     } catch {
