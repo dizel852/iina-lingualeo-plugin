@@ -1,6 +1,6 @@
 # IINA LinguaLeo
 
-An unofficial IINA plugin for looking up English words and phrases in subtitles and saving a chosen translation to LinguaLeo. This is a source-only development preview under the [MIT License](LICENSE). No installable download is published. Demo mode is on by default and does not contact LinguaLeo. The latest UI changes and live saving still need manual verification in stock IINA. See the [implementation plan](IINA-LinguaLeo-implementation-plan.md) for project scope and status.
+An unofficial IINA plugin for looking up English words and phrases in subtitles and saving a chosen translation to LinguaLeo. This is an [MIT-licensed](LICENSE) preview; no binary download is published. Live access is off by default, and demo mode does not contact LinguaLeo. The account owner confirmed a fresh install from the local release candidate archive and successful live lookup and vocabulary saving in stock IINA. See the [implementation plan](IINA-LinguaLeo-implementation-plan.md) for project scope and status.
 
 ## Development
 
@@ -16,7 +16,22 @@ bun run test
 
 Automated tests do not contact LinguaLeo.
 
-## IINA plugin
+## Install from a local archive
+
+The supported test target is stock IINA **1.5.2 (184)** on Apple Silicon macOS. Building locally requires Bun and IINA installed at `/Applications/IINA.app`.
+
+```sh
+bun install --frozen-lockfile
+bun run pack
+```
+
+If a dev-linked copy is loaded, first turn off **Plugin → Show LinguaLeo overlay** (especially if native primary replacement is enabled), then unlink it using the command below and restart IINA. In **IINA Settings → Plugins**, choose **Install from local package** and select `dist/iina-lingualeo-0.0.3.iinaplgz`. Review the video overlay and network permissions, enable the plugin, and choose **Plugin → Show LinguaLeo overlay** in the player.
+
+For an offline smoke test, leave **Enable live LinguaLeo access** off, play an authorized clip with the primary text cue `How are you?`, choose **Sign in to demo**, select the phrase, and click the plus on one translation. This only simulates saving. If clicking a subtitle shows no translations, check that the overlay is enabled, a text subtitle track is active, and you’ve signed in to demo or live mode. The plugin does not make bitmap subtitles interactive; the native secondary track stays under IINA’s control.
+
+To uninstall a packaged copy, turn off the overlay in the player first, then remove the plugin in **IINA Settings → Plugins**. The archive includes the project MIT license and the MIT notice for React, React DOM, and Scheduler.
+
+## Development link
 
 ```sh
 bun run build
@@ -36,9 +51,9 @@ If you already linked this checkout, rebuilding is enough; do not run `link` aga
 1. Open **IINA Settings → Plugins → IINA LinguaLeo → Preferences**, enable **Enable live LinguaLeo access**, and return to the player. Use only your own account and a provider-permitted sign-in flow.
 2. In the overlay, click **Sign in to LinguaLeo**. Enter credentials only in the separate local sign-in window. Confirm the overlay changes to **Sign out of plugin**.
 3. Click an English word or select a phrase to look it up. Stop if LinguaLeo denies access; do not try to bypass it.
-4. Use **Sign out of plugin** to clear the plugin's in-memory session. IINA follows redirects and may retain native cookies after sign-out. Leave **Live destination word-set ID** unset for read-only use. Once a confirmed destination ID is configured, the plus saves directly without a confirmation dialog. Live IINA writes are not yet verified; use demo mode for the pre-Phase 4 checklist.
+4. Use **Sign out of plugin** to clear the plugin's in-memory session. IINA follows redirects and may retain native cookies after sign-out. Leave **Live destination word-set ID** unset for read-only use. Once a confirmed destination ID is configured, the plus saves directly without a confirmation dialog. If the outcome is uncertain (for example, after a disconnect), check your official LinguaLeo vocabulary before retrying.
 
-See the [pre-Phase 4 player checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina) and [accepted native HTTP risks](docs/native-http-security.md).
+See the [player checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina), [release checks](docs/integration-notes.md#phase-5--release-checks), and [native HTTP risks](docs/native-http-security.md).
 
 ## API proof of concept
 
