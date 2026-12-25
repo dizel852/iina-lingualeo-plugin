@@ -13,7 +13,7 @@ export function createDemoSession() {
         if (url === endpoints.save)
           return {
             statusCode: 200,
-            text: JSON.stringify({ status: "ok", data: [{ status: "ok" }] }),
+            text: JSON.stringify({ status: "ok", data: [{ status: "ok" }] })
           };
         const payload = data.data;
         const text: unknown =
@@ -27,9 +27,9 @@ export function createDemoSession() {
             ? fixtures.lookup
             : { status: "ok", translate: [] };
         return { statusCode: 200, text: JSON.stringify(body) };
-      },
+      }
     },
-    { allowSave: true },
+    { allowSave: true }
   );
   const client = createLinguaLeoClient(transport, () => 1_900_000_000_000);
   return {
@@ -40,6 +40,6 @@ export function createDemoSession() {
     signOut: client.signOut,
     add: client.add,
     lookup: (expression: string) =>
-      client.lookup(expression, { source: "en", target: "ru" }),
+      client.lookup(expression, { source: "en", target: "ru" })
   };
 }
