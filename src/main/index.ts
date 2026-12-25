@@ -15,16 +15,14 @@ import { readPrimarySample } from "./subtitle-source";
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
 const demo = createDemoSession();
-const live = createLiveSession(
-  createLinguaLeoClient(
-    createIinaTransport(iina.http, {
-      allowSave: true,
-      report: (operation, status) =>
-        iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
-    })
-  ),
-  createLoginPrompt(iina.standaloneWindow)
-);
+const transport = createIinaTransport(iina.http, {
+  allowSave: true,
+  report: (operation, status) =>
+    iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
+});
+const liveClient = createLinguaLeoClient(transport);
+const loginPrompt = createLoginPrompt(iina.standaloneWindow);
+const live = createLiveSession(liveClient, loginPrompt);
 const playback = createPlaybackInteraction({
   isPaused: () => mpv.getFlag("pause"),
   pause: () => core.pause(),
@@ -109,75 +107,92 @@ function readPreference() {
   sync();
 }
 
-const toggle = menu.item("Show LinguaLeo overlay", () => {
-  preferences.set("enabled", !enabled);
-  preferences.sync();
-  readPreference();
-  menu.forceUpdate();
-});
+const toggle = menu.item("Show LinguaLeo overlay", toggleOverlay);
 menu.addItem(toggle);
 
 let consumedPrimaryToggle = false;
-input.onKeyDown(
-  "v",
-  ({ isRepeat }) => {
-    if (isRepeat) return consumedPrimaryToggle;
-    consumedPrimaryToggle =
-      input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
-      playback.hideOwnedPrimary();
-    if (consumedPrimaryToggle) poll();
-    return consumedPrimaryToggle;
-  },
-  input.PRIORITY_HIGH
-);
+input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
 
-event.on("iina.window-loaded", () => {
-  windowOpen = true;
-  readPreference();
-});
-event.on("iina.window-main.changed", (main) => {
-  if (main) readPreference();
-});
-event.on("iina.plugin-overlay-loaded", () => {
-  if (surface === "unloaded") return;
-  surface = "loaded";
-  // loadFile() clears previous native listeners and the API rejects registration before load.
-  overlay.onMessage(overlayInput, (payload: unknown) => {
-    if (parseOverlayMessage(payload)?.type === "overlay-failed") stopOverlay();
-    else void controller.receive(payload).then(sync, stopOverlay);
-  });
-  controller.overlayLoaded();
-  sync();
-});
-event.on("iina.file-loaded", () => {
-  const reopening = !windowOpen;
-  windowOpen = true;
-  if (reopening && surface === "loaded") controller.overlayLoaded();
-  controller.mediaLoaded();
-  readPreference();
-});
-function endMedia() {
-  controller.mediaEnded();
-  sync();
-}
+event.on("iina.window-loaded", handleWindowLoaded);
+event.on("iina.window-main.changed", handleWindowMainChanged);
+event.on("iina.plugin-overlay-loaded", handleOverlayLoaded);
+event.on("iina.file-loaded", handleFileLoaded);
 event.on("iina.file-started", endMedia);
 event.on("mpv.end-file", endMedia);
 event.on("mpv.pause.changed", playback.pauseChanged);
 event.on("mpv.sub-visibility.changed", poll);
 event.on("mpv.sid.changed", poll);
-event.on("mpv.seek", () => {
+event.on("mpv.seek", handleSeekStarted);
+event.on("mpv.playback-restart", handleSeekFinished);
+event.on("iina.window-will-close", handleWindowClosing);
+
+function toggleOverlay() {
+  preferences.set("enabled", !enabled);
+  preferences.sync();
+  readPreference();
+  menu.forceUpdate();
+}
+
+function handlePrimarySubtitleToggle({ isRepeat }: { isRepeat: boolean }) {
+  if (isRepeat) return consumedPrimaryToggle;
+  consumedPrimaryToggle =
+    input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
+    playback.hideOwnedPrimary();
+  if (consumedPrimaryToggle) poll();
+  return consumedPrimaryToggle;
+}
+
+function handleWindowLoaded() {
+  windowOpen = true;
+  readPreference();
+}
+
+function handleWindowMainChanged(main: boolean) {
+  if (main) readPreference();
+}
+
+function handleOverlayLoaded() {
+  if (surface === "unloaded") return;
+  surface = "loaded";
+  // loadFile() clears previous native listeners and the API rejects registration before load.
+  overlay.onMessage(overlayInput, handleOverlayMessage);
+  controller.overlayLoaded();
+  sync();
+}
+
+function handleOverlayMessage(payload: unknown) {
+  if (parseOverlayMessage(payload)?.type === "overlay-failed") stopOverlay();
+  else void controller.receive(payload).then(sync, stopOverlay);
+}
+
+function handleFileLoaded() {
+  const reopening = !windowOpen;
+  windowOpen = true;
+  if (reopening && surface === "loaded") controller.overlayLoaded();
+  controller.mediaLoaded();
+  readPreference();
+}
+
+function endMedia() {
+  controller.mediaEnded();
+  sync();
+}
+
+function handleSeekStarted() {
   controller.seekStarted();
   sync();
-});
-event.on("mpv.playback-restart", () => {
+}
+
+function handleSeekFinished() {
   controller.seekFinished();
   sync();
-});
-event.on("iina.window-will-close", () => {
+}
+
+function handleWindowClosing() {
   windowOpen = false;
   controller.close();
   sync();
-});
+}
 
 if (core.window.loaded) {
   windowOpen = true;

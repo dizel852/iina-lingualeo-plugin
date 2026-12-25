@@ -40,9 +40,8 @@ async function main() {
     )?.[0];
     const start = performance.now();
     const response = await send(request);
-    console.log(
-      `${operation}: HTTP ${response.status} (${Math.round(performance.now() - start)} ms)`
-    );
+    const elapsedMs = Math.round(performance.now() - start);
+    console.log(`${operation}: HTTP ${response.status} (${elapsedMs} ms)`);
     return response;
   });
 

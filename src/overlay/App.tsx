@@ -1,5 +1,6 @@
 import {
   Fragment,
+  type MouseEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -105,6 +106,49 @@ function SubtitleWords({
     setPreview(undefined);
   }
 
+  function updateDragSelection(event: PointerEvent<HTMLElement>) {
+    const active = gesture.current;
+
+    if (!active || active.pointer !== event.pointerId) return;
+    const hit = nearestWord(event, active.hit);
+
+    if (active.hit === hit) return;
+    active.hit = hit;
+    setPreview(wordRange(active.from, hit));
+  }
+
+  function finishDragSelection(event: PointerEvent<HTMLElement>) {
+    const active = gesture.current;
+
+    if (!active || active.pointer !== event.pointerId) return;
+    const hit = nearestWord(event, active.hit);
+    cancelGesture();
+    select(active.from, hit);
+  }
+
+  function cancelDragOnLostCapture(event: PointerEvent<HTMLElement>) {
+    if (gesture.current?.pointer === event.pointerId) cancelGesture();
+  }
+
+  function startDragSelection(
+    event: PointerEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    if (event.button !== 0 || gesture.current) return;
+    const from = event.shiftKey ? (anchor.current ?? index) : index;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    gesture.current = { pointer: event.pointerId, from, hit: index };
+    setPreview(wordRange(from, index));
+  }
+
+  function selectWordFromKeyboard(
+    event: MouseEvent<HTMLButtonElement>,
+    index: number
+  ) {
+    if (event.detail === 0)
+      select(event.shiftKey ? (anchor.current ?? index) : index, index);
+  }
+
   function separator(start: number, end: number) {
     if (start === end) return null;
     if (!range || range.start >= end || range.end <= start)
@@ -126,27 +170,9 @@ function SubtitleWords({
     <section
       className="cue"
       aria-label="Primary subtitles"
-      onPointerMove={(event) => {
-        const active = gesture.current;
-
-        if (!active || active.pointer !== event.pointerId) return;
-        const hit = nearestWord(event, active.hit);
-
-        if (active.hit === hit) return;
-        active.hit = hit;
-        setPreview(wordRange(active.from, hit));
-      }}
-      onPointerUp={(event) => {
-        const active = gesture.current;
-
-        if (!active || active.pointer !== event.pointerId) return;
-        const hit = nearestWord(event, active.hit);
-        cancelGesture();
-        select(active.from, hit);
-      }}
-      onLostPointerCapture={(event) => {
-        if (gesture.current?.pointer === event.pointerId) cancelGesture();
-      }}
+      onPointerMove={updateDragSelection}
+      onPointerUp={finishDragSelection}
+      onLostPointerCapture={cancelDragOnLostCapture}
     >
       {words.map(({ start, end }, index) => (
         <Fragment key={start}>
@@ -157,20 +183,8 @@ function SubtitleWords({
             data-clickable
             data-word={index}
             aria-pressed={!!isSelected(start, end)}
-            onPointerDown={(event) => {
-              if (event.button !== 0 || gesture.current) return;
-              const from = event.shiftKey ? (anchor.current ?? index) : index;
-              event.currentTarget.setPointerCapture(event.pointerId);
-              gesture.current = { pointer: event.pointerId, from, hit: index };
-              setPreview(wordRange(from, index));
-            }}
-            onClick={(event) => {
-              if (event.detail === 0)
-                select(
-                  event.shiftKey ? (anchor.current ?? index) : index,
-                  index
-                );
-            }}
+            onPointerDown={(event) => startDragSelection(event, index)}
+            onClick={(event) => selectWordFromKeyboard(event, index)}
           >
             {cue.text.slice(start, end)}
           </button>
