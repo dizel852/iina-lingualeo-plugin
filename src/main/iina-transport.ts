@@ -18,19 +18,23 @@ interface TransportOptions {
   report?(operation: "login" | "lookup" | "save", status: number): void;
 }
 
+function allowedOperation(url: string, allowSave: boolean) {
+  switch (url) {
+    case endpoints.login:
+      return "login";
+    case endpoints.lookup:
+      return "lookup";
+    case endpoints.save:
+      return allowSave ? "save" : undefined;
+  }
+}
+
 export function createIinaTransport(
   http: NativeHttp,
   { allowSave = false, report, timeoutMs = 10_000 }: TransportOptions = {},
 ): Transport {
   return async (request) => {
-    const operation =
-      request.url === endpoints.login
-        ? "login"
-        : request.url === endpoints.lookup
-          ? "lookup"
-          : allowSave && request.url === endpoints.save
-            ? "save"
-            : undefined;
+    const operation = allowedOperation(request.url, allowSave);
     if (request.method !== "POST" || !operation) {
       throw new ApiError("transport-unavailable");
     }
