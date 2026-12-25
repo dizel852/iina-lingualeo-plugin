@@ -2,8 +2,7 @@ import { createLinguaLeoClient } from "../lingualeo/client";
 import {
   encodeMainMessage,
   overlayInput,
-  overlayOutput,
-  parseOverlayMessage
+  overlayOutput
 } from "../shared/bridge";
 import { createDemoSession } from "./demo-session";
 import { createIinaTransport } from "./iina-transport";
@@ -28,6 +27,7 @@ const controller = createOverlayController({
   readCue: () => readPrimarySample(mpv),
   send: (message) =>
     overlay.postMessage(overlayOutput, encodeMainMessage(message)),
+  onOverlayFailed: stopOverlay,
   player: {
     isPaused: () => mpv.getFlag("pause"),
     pause: () => core.pause(),
@@ -68,7 +68,7 @@ function sync() {
   }
   if (windowOpen && controller.canPoll()) {
     // IINA attaches generic mpv observations as doubles, not sub-text strings.
-    if (polling === undefined) polling = setInterval(poll, 125);
+    if (polling === undefined) polling = setInterval(controller.poll, 125);
   } else if (polling !== undefined) {
     clearInterval(polling);
     polling = undefined;
@@ -76,7 +76,6 @@ function sync() {
 }
 
 function stopOverlay() {
-  controller.overlayFailed();
   enabled = false;
   toggle.selected = false;
   preferences.set("enabled", false);
@@ -84,14 +83,6 @@ function stopOverlay() {
   sync();
   surface = "unloaded";
   iina.console.log("LinguaLeo overlay stopped after an unexpected error.");
-}
-
-function poll() {
-  try {
-    controller.poll();
-  } catch {
-    stopOverlay();
-  }
 }
 
 function readPreference() {
@@ -120,14 +111,9 @@ input.onKeyDown(
   "v",
   ({ isRepeat }) => {
     if (isRepeat) return consumedPrimaryToggle;
-    consumedPrimaryToggle = false;
-    try {
-      consumedPrimaryToggle =
-        input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
-        controller.hidePrimary();
-    } catch {
-      stopOverlay();
-    }
+    consumedPrimaryToggle =
+      input.getAllKeyBindings().v?.action === "cycle sub-visibility" &&
+      controller.hidePrimary();
     return consumedPrimaryToggle;
   },
   input.PRIORITY_HIGH
@@ -145,9 +131,7 @@ event.on("iina.plugin-overlay-loaded", () => {
   surface = "loaded";
   // loadFile() clears previous native listeners and the API rejects registration before load.
   overlay.onMessage(overlayInput, (payload: unknown) => {
-    if (surface !== "loaded") return;
-    if (parseOverlayMessage(payload)?.type === "overlay-failed") stopOverlay();
-    else void controller.receive(payload).then(sync, stopOverlay);
+    void controller.receive(payload).then(sync, controller.overlayFailed);
   });
   controller.overlayLoaded();
   sync();
@@ -166,8 +150,8 @@ function endMedia() {
 event.on("iina.file-started", endMedia);
 event.on("mpv.end-file", endMedia);
 event.on("mpv.pause.changed", controller.pauseChanged);
-event.on("mpv.sub-visibility.changed", poll);
-event.on("mpv.sid.changed", poll);
+event.on("mpv.sub-visibility.changed", controller.poll);
+event.on("mpv.sid.changed", controller.poll);
 event.on("mpv.seek", () => {
   controller.seekStarted();
   sync();

@@ -53,6 +53,7 @@ function setup(mode: "demo" | "live" = "demo") {
   const controller = createOverlayController({
     readCue,
     send,
+    onOverlayFailed: vi.fn(),
     player: {
       pause,
       resume,
@@ -67,6 +68,7 @@ function setup(mode: "demo" | "live" = "demo") {
   if (mode === "live")
     controller.setClient({ session, signIn, signOut, lookup, add }, mode);
   controller.setReplacePrimary(true);
+  controller.overlayLoaded();
   return {
     controller,
     send,
@@ -145,6 +147,26 @@ test("only a ready, enabled player emits changed primary cues; stale and arbitra
   expect(setPrimaryVisible).toHaveBeenLastCalledWith(true);
   await controller.receive({ type: "sign-in" });
   expect(readCue).toHaveBeenCalledTimes(4);
+});
+
+test("a failed overlay cannot become ready again before a new load", async () => {
+  const { controller, readCue, send, useCue } = setup();
+  useCue("How are you?");
+  controller.mediaLoaded();
+  controller.setEnabled(true);
+  await controller.receive({ type: "ready" });
+  controller.overlayFailed();
+  send.mockClear();
+  readCue.mockClear();
+
+  await controller.receive({ type: "ready" });
+  controller.setEnabled(true);
+  expect(send).not.toHaveBeenCalled();
+  expect(readCue).not.toHaveBeenCalled();
+
+  controller.overlayLoaded();
+  await controller.receive({ type: "ready" });
+  expect(actualCue(send.mock.calls)?.text).toBe("How are you?");
 });
 
 test("demo sign-in and explicitly requested lookup expose renderable fields only", async () => {
