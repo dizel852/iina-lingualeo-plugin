@@ -26,6 +26,25 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
   expect(html).not.toContain('class="word selected"');
 });
 
+test.each([
+  ["demo", "signed-out", "Sign in to demo"],
+  ["demo", "signed-in", "Sign out of demo"],
+  ["live", "signed-out", "Sign in to LinguaLeo"],
+  ["live", "signed-in", "Sign out of plugin"],
+  ["live", "signing-in", "Cancel sign-in"],
+] as const)("renders the account action for %s / %s", (mode, session, label) => {
+  const html = renderToStaticMarkup(
+    <App
+      cue={null}
+      mode={mode}
+      session={session}
+      lookup={{ type: "idle" }}
+      send={vi.fn()}
+    />,
+  );
+  expect(html).toContain(`>${label}</button>`);
+});
+
 test("loading highlights the selected words and both intervening spaces", () => {
   const html = render({
     type: "loading",

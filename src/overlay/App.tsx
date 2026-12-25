@@ -284,6 +284,39 @@ function TranslationList({
   );
 }
 
+function AccountControl({
+  demo,
+  session,
+  send,
+}: Pick<AppProps, "session" | "send"> & { demo: boolean }) {
+  return (
+    <div className="account">
+      <button
+        type="button"
+        data-clickable
+        title={
+          demo
+            ? "Offline demo. No account is accessed or modified."
+            : "Plugin sign-out does not clear IINA’s native cookies."
+        }
+        onClick={() =>
+          send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
+        }
+      >
+        {session === "signed-in"
+          ? demo
+            ? "Sign out of demo"
+            : "Sign out of plugin"
+          : session === "signing-in"
+            ? "Cancel sign-in"
+            : demo
+              ? "Sign in to demo"
+              : "Sign in to LinguaLeo"}
+      </button>
+    </div>
+  );
+}
+
 export function App({
   cue,
   replacePrimary = false,
@@ -417,30 +450,7 @@ export function App({
         if (event.pointerType === "mouse") endHover();
       }}
     >
-      <div className="account">
-        <button
-          type="button"
-          data-clickable
-          title={
-            demo
-              ? "Offline demo. No account is accessed or modified."
-              : "Plugin sign-out does not clear IINA’s native cookies."
-          }
-          onClick={() =>
-            send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
-          }
-        >
-          {session === "signed-in"
-            ? demo
-              ? "Sign out of demo"
-              : "Sign out of plugin"
-            : session === "signing-in"
-              ? "Cancel sign-in"
-              : demo
-                ? "Sign in to demo"
-                : "Sign in to LinguaLeo"}
-        </button>
-      </div>
+      <AccountControl demo={demo} session={session} send={send} />
       {cue && (
         <SubtitleWords
           key={cue.id}
