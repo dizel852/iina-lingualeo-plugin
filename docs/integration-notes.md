@@ -43,4 +43,23 @@ Rebuild the linked plugin and use **Sign in to demo**. Use an authorized clip wi
 | Rapid reselection, seek, track/file switch, media end, hidden/bitmap subtitles, and menu disable | No stale popup or unexpected resume; native visibility is preserved/restored where appropriate. Turn the overlay off before unloading if replacement is enabled.                                                                                                     | Pending          |
 | Authorized TorrServer playback                                                                   | Same overlay behavior without disturbing playback or the native secondary track.                                                                                                                                                                                     | Pending          |
 
-The updated stock-IINA checks precede Phase 4 live save verification. A live save requires explicit approval for the exact expression, translation, and destination; do not use a real account for the demo checklist.
+The owner noted that a click before sign-in did not show translations. Both demo and live mode require entering the corresponding session first. See the release checks below for the later smoke test on the packaged build; the table above preserves the original UI update checklist.
+
+## Phase 4 — owner-confirmed live save
+
+The account owner confirmed that a direct save from stock IINA appeared in their LinguaLeo vocabulary. The report did not include the expression, translation, destination ID, HTTP status, or exact app build. No additional live write was performed as part of release preparation.
+
+## Phase 5 — release checks
+
+Release candidate: `dist/iina-lingualeo-0.0.3.iinaplgz`. Build environment: Apple Silicon macOS 26.3.1 (25D2128), Bun 1.3.4, Node.js 26.9.0, stock IINA 1.5.2 (184).
+
+| Check                                                       | Result                                                                                                                                                                                       |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Frozen-lockfile install, typecheck, lint, formatting, tests | Passed (82 tests across 12 files); tests did not contact LinguaLeo.                                                                                                                          |
+| Clean production build and IINA CLI pack                    | Passed from a clean source copy; generated files matched the working build.                                                                                                                  |
+| Archive integrity and contents                              | Passed: entry and preferences pages, local overlay and login assets, and MIT notices are present. No fixtures, source maps, or local configuration in the archive.                           |
+| Least permissions                                           | `video-overlay` and `network-request` only, with initial HTTPS requests restricted to the two LinguaLeo hosts. The [native redirect and cookie limits](native-http-security.md) still apply. |
+| Secret check                                                | Targeted history scan found no common token/private-key formats or tracked environment files/captures. This is not an exhaustive secret audit.                                               |
+| Fresh stock IINA install from the archive                   | Owner confirmed **Install from local package** and a working real-use scenario on the fresh install.                                                                                         |
+| Packaged player smoke test                                  | Owner passed all seven checks: dual subtitles, text selection, popup resize/fullscreen, demo save, pause/dismissal, stale-lookup handling, and native fallback.                              |
+| Packaged TorrServer playback                                | Not reported for this build. Earlier stock-IINA TorrServer playback passed in Phase 2.                                                                                                       |

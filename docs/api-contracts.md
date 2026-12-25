@@ -30,8 +30,10 @@ The owner supplied a result summary, not a sanitized matching request/response c
 
 ## Phase 2 — IINA transport
 
-See [integration notes](integration-notes.md) for native HTTP compatibility and the runtime test matrix, and the [security assessment](native-http-security.md) for the native redirect and cookie risks accepted by the owner. The account owner subsequently confirmed successful native authentication and real read-only translation lookup on stock IINA. No HTTP codes or sanitized captures were supplied for that run. No account write was performed from IINA.
+See [integration notes](integration-notes.md) for native HTTP compatibility and the runtime test matrix, and the [security assessment](native-http-security.md) for the native redirect and cookie risks accepted by the owner. The account owner subsequently confirmed successful native authentication and real read-only translation lookup on stock IINA. No HTTP codes or sanitized captures were supplied for that run. No account write was performed during Phase 2.
 
-## Pre-Phase 4 save UI (not yet live-verified)
+## Phase 4 — owner-confirmed IINA save
+
+The owner confirmed that saving from stock IINA added the selected translation directly to their LinguaLeo vocabulary. The report did not include an HTTP status or sanitized request/response capture; checked-in fixtures remain synthetic.
 
 The IINA client sends only the exact selected expression, the chosen candidate text, and the account owner’s configured destination, with empty `ctx` and `pic` as in the successful Bun probe. Offline demo writes are synthetic. Live saving is disabled without a destination ID. A confirmed result is not a membership probe, and an uncertain response must be checked in the official vocabulary before any retry.

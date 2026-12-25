@@ -484,7 +484,7 @@ React UI components:
 
 ### Phase 3 — stable interactive dual-subtitle experience
 
-**Baseline verified:** the owner reported all tested Phase 3 behavior working. The subsequent [pre-Phase 4 UI/UX checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina) remains to be run on stock IINA. Native primary replacement stays opt-in because IINA 1.5.2 provides no JS callback for forced plugin unload; disable from the player menu before unloading.
+**Baseline verified:** the owner reported all tested Phase 3 behavior working. The owner checked the sign-in requirement; individual results for the updated [stock IINA UI checklist](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina) were not reported. Native primary replacement stays opt-in because IINA 1.5.2 provides no JS callback for forced plugin unload; disable from the player menu before unloading.
 
 1. Implement cue source, lifecycle, token selection, phrase selection and pause ownership.
 2. Build React subtitle overlay with ready handshake, native primary visibility restoration, untouched secondary track, disable control.
@@ -495,13 +495,17 @@ React UI components:
 
 ### Phase 4 — live save verification
 
-The pre-Phase 4 UI/UX update implements direct per-row saving, in-flight deduplication, and confirmed/rejected/unknown feedback. The offline demo exercises the flow without network access. Live saving requires a configured destination, uses empty `ctx` and `pic` (the validated probe values), and has not been tested from stock IINA. There are no automatic retries or claims about pre-existing membership.
+**Owner-confirmed:** a live save from stock IINA added the selected translation to the owner's LinguaLeo vocabulary. See [integration notes](docs/integration-notes.md#phase-4--owner-confirmed-live-save). No additional live write is needed for Phase 5.
+
+The offline demo exercises direct per-row saving without network access. Live saving requires a configured destination and uses empty `ctx` and `pic` (the validated probe values). There are no automatic retries or claims about pre-existing membership.
 
 After the UI acceptance gate, obtain explicit approval for one new expression, specific translation, and destination. Test one real save from stock IINA and have the owner verify the entry in the official vocabulary.
 
 **Gate:** user can select English expression while playing, see real translations, add selected translation once, and verify it appears in their actual LinguaLeo dictionary. Existing native subtitle playback is not broken. Failed/unknown writes are never presented as confirmed.
 
 ### Phase 5 — release and documentation
+
+**Release candidate verified for local use:** the owner confirmed a fresh install from the packed archive, a working live scenario, and all seven local player smoke checks. TorrServer playback passed earlier but was not reported for this archive. See the [release checks](docs/integration-notes.md#phase-5--release-checks).
 
 1. Complete local smoke tests, deterministic tests, production build and least permissions check.
 2. Pack the plugin via IINA CLI, inspect archive contents, ensure Info.json entries exist and package opens; install the packed artifact in IINA (not just dev link).
