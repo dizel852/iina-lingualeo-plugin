@@ -71,7 +71,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   expect(html).toContain('class="transcription">haʊ ɑː juː');
   expect(html).toContain('aria-label="Save translation: Как дела?">Как дела?');
   expect(html).toContain(
-    'data-state="saved" disabled="" title="Saved to LinguaLeo">Как поживаете?'
+    'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo">Как поживаете?'
   );
   expect(html).not.toContain("Save selected");
   for (const state of [

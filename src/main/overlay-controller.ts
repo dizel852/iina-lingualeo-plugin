@@ -399,7 +399,7 @@ export function createOverlayController({
     return saved.state;
   }
 
-  function currentSaveLookup(lookupId: number) {
+  function revalidateSaveLookup(lookupId: number) {
     if (!canPoll()) return;
     poll();
     if (currentResult?.view.lookupId !== lookupId) return;
@@ -415,7 +415,7 @@ export function createOverlayController({
     candidateId
   }: Extract<OverlayMessage, { type: "save-translation" }>) {
     if (savePending) return;
-    const result = currentSaveLookup(lookupId);
+    const result = revalidateSaveLookup(lookupId);
 
     if (result?.wordSetId === undefined || result.view.completedCandidateId)
       return;
@@ -438,7 +438,7 @@ export function createOverlayController({
       outcome = await persistTranslation(entry, states);
       // Lock the originating popup before any bridge update can fail.
       if (outcome !== "rejected") view.completedCandidateId = candidateId;
-      currentSaveLookup(lookupId);
+      revalidateSaveLookup(lookupId);
     } finally {
       savePending = false;
     }

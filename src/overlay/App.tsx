@@ -260,9 +260,12 @@ function TranslationList({
     const status = save?.state;
     const saved = status === "saved";
     const disabled = saveDisabled || !canSaveCandidate(save);
-    const savedLabel = "Saved to LinguaLeo";
-    const title =
-      save && "message" in save ? save.message : saved ? savedLabel : undefined;
+    const title = save && "message" in save ? save.message : undefined;
+    const label = saved
+      ? `${text} — Saved to LinguaLeo`
+      : disabled
+        ? undefined
+        : `Save translation: ${text}`;
 
     return (
       <li key={id}>
@@ -272,7 +275,7 @@ function TranslationList({
           className="translation-row"
           data-state={status}
           disabled={disabled}
-          aria-label={disabled ? undefined : `Save translation: ${text}`}
+          aria-label={label}
           title={title}
           onClick={() => saveTranslation(id)}
         >
