@@ -5,7 +5,7 @@ import {
   overlayOutput
 } from "../shared/bridge";
 import { createIinaTransport } from "./iina-transport";
-import { createLiveSession } from "./live-session";
+import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
@@ -16,9 +16,9 @@ const transport = createIinaTransport(iina.http, {
   report: (operation, status) =>
     iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
 });
-const liveClient = createLinguaLeoClient(transport);
+const client = createLinguaLeoClient(transport);
 const loginPrompt = createLoginPrompt(iina.standaloneWindow);
-const live = createLiveSession(liveClient, loginPrompt);
+const session = createLinguaLeoSession(client, loginPrompt);
 
 let enabled = false;
 let windowOpen = false;
@@ -168,7 +168,7 @@ const controller = createOverlayController({
   },
   pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
   wordSetId: () => preferences.get("wordSetId"),
-  client: live
+  client: session
 });
 
 const toggle = menu.item(

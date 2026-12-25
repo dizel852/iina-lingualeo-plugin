@@ -515,15 +515,12 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   expect(visible).toBe(false);
 });
 
-test("an upgraded overlay stays offline until explicit sign-in submission, then supports read-only lookup", async () => {
+async function startAccountOverlay() {
   vi.useFakeTimers();
   const overlayPost = vi.fn();
   const loginWindow = mockLoginWindow();
   const log = vi.fn();
-  const post = vi
-    .fn()
-    .mockResolvedValueOnce(nativeReply(fixtures.login))
-    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+  const post = vi.fn();
   vi.stubGlobal("iina", {
     overlay: {
       loadFile: vi.fn(),
@@ -560,16 +557,27 @@ test("an upgraded overlay stays offline until explicit sign-in submission, then 
     overlayPost.mock.calls.flatMap(
       ([, payload]) => decodeMainMessage(payload) ?? []
     );
-  expect(post).not.toHaveBeenCalled();
   const cue = messages().flatMap((message) =>
     message.type === "cue" && message.cue ? [message.cue] : []
   )[0];
-  const selection = {
-    type: "select-expression",
-    cueId: cue?.id,
-    start: 0,
-    end: 11
+
+  if (!cue) throw new Error("Expected an interactive cue.");
+  return {
+    loginWindow,
+    log,
+    post,
+    messages,
+    selection: { type: "select-expression", cueId: cue.id, start: 0, end: 11 }
   };
+}
+
+async function signInForReadOnlyLookup() {
+  const { loginWindow, log, post, messages, selection } =
+    await startAccountOverlay();
+  post
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+  expect(post).not.toHaveBeenCalled();
   emit("phase2-overlay", selection);
   expect(messages()).toContainEqual(
     expect.objectContaining({
@@ -630,4 +638,63 @@ test("an upgraded overlay stays offline until explicit sign-in submission, then 
   ).not.toMatch(/private-fixture-password|fixture@example|synthetic-refresh/);
   expect(log).toHaveBeenCalledWith("LinguaLeo login: HTTP 200");
   expect(log).toHaveBeenCalledWith("LinguaLeo lookup: HTTP 200");
-});
+}
+
+test(
+  "the overlay stays offline until explicit sign-in submission, then supports read-only lookup",
+  signInForReadOnlyLookup
+);
+
+async function reSignInWhileLookupIsPending() {
+  const { loginWindow, post, messages, selection } =
+    await startAccountOverlay();
+  let finishStaleLookup: (() => void) | undefined;
+  const staleLookup = new Promise((resolve) => {
+    finishStaleLookup = () => resolve({ statusCode: 401, text: "" });
+  });
+  post
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockReturnValueOnce(staleLookup)
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+
+  async function signIn() {
+    emit("phase2-overlay", { type: "sign-in" });
+    emit(loginInput, {
+      type: "submit",
+      id: readyLoginWindow(loginWindow),
+      ...credentials
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(
+      messages()
+        .filter((message) => message.type === "session")
+        .at(-1)
+    ).toEqual({ type: "session", state: "signed-in" });
+  }
+
+  await signIn();
+  emit("phase2-overlay", selection);
+  expect(post).toHaveBeenCalledTimes(2);
+  emit("phase2-overlay", { type: "sign-out" });
+  await signIn();
+
+  const messageCount = messages().length;
+  if (!finishStaleLookup) throw new Error("Expected a pending lookup.");
+  finishStaleLookup();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(messages()).toHaveLength(messageCount);
+
+  emit("phase2-overlay", selection);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(4);
+  expect(messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: { type: "result" }
+  });
+}
+
+test(
+  "a stale native 401 does not sign out a newer session or prevent lookup",
+  reSignInWhileLookupIsPending
+);
