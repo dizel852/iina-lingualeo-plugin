@@ -7,7 +7,7 @@ interface Player {
 }
 
 export function createPlaybackInteraction(player: Player) {
-  let ownsPause = false;
+  const pauseReasons = new Set<"lookup" | "hover">();
   let ownsVisibility = false;
   let visibilityOverridden = false;
 
@@ -20,24 +20,33 @@ export function createPlaybackInteraction(player: Player) {
     }
   }
 
-  return {
-    beginLookup() {
-      if (player.isPaused()) return;
+  function pauseFor(reason: "lookup" | "hover") {
+    if (!player.isPaused()) {
+      pauseReasons.clear();
       player.pause();
-      ownsPause = player.isPaused();
+      if (!player.isPaused()) return;
+    } else if (!pauseReasons.size) return;
+    pauseReasons.add(reason);
+  }
+
+  function releasePause(reason: "lookup" | "hover") {
+    if (pauseReasons.delete(reason) && !pauseReasons.size && player.isPaused())
+      player.resume();
+  }
+
+  return {
+    beginLookup: () => pauseFor("lookup"),
+    closeLookup: () => releasePause("lookup"),
+    setHovered(inside: boolean) {
+      if (inside) pauseFor("hover");
+      else releasePause("hover");
     },
-    closeLookup() {
-      const resume = ownsPause && player.isPaused();
-      ownsPause = false;
-      if (resume) player.resume();
-    },
-    invalidatePause() {
-      ownsPause = false;
-    },
+    invalidateLookupPause: () => pauseReasons.delete("lookup"),
+    invalidatePause: () => pauseReasons.clear(),
     // shortcut: a repeated no-op pause is unobservable until IINA exposes the user's playback command.
     pauseChanged(value?: unknown) {
       if (value === false || value === 0 || !player.isPaused())
-        ownsPause = false;
+        pauseReasons.clear();
     },
     primaryVisibilityChanged,
     canRender() {

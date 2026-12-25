@@ -15,6 +15,7 @@ export type OverlayMessage =
         | "overlay-failed";
     }
   | { type: "rendered"; cueId: string }
+  | { type: "hover"; inside: boolean }
   | ({ type: "select-expression" } & CueRange)
   | { type: "save-translation"; lookupId: number; candidateId: string };
 
@@ -94,6 +95,8 @@ export function parseOverlayMessage(
     /^[0-9]{1,16}$/.test(candidateId)
   )
     return { type, lookupId, candidateId };
+  if (fields === 2 && type === "hover" && typeof value.inside === "boolean")
+    return { type, inside: value.inside };
   if (fields === 2 && type === "rendered" && isCueId(cueId))
     return { type, cueId };
   if (fields === 4 && type === "select-expression" && isCueRange(value))

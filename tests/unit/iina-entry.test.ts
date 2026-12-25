@@ -29,13 +29,29 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
     name === "sid" ? "1" : "How are you?",
   );
   const log = vi.fn();
-  const getPreference = vi.fn((key: string) => key === "enabled");
+  let paused = false;
+  const pause = vi.fn(() => {
+    paused = true;
+  });
+  const resume = vi.fn(() => {
+    paused = false;
+  });
+  let pauseOnHover = false;
+  const getPreference = vi.fn(
+    (key: string) =>
+      key === "enabled" || (key === "pauseOnHover" && pauseOnHover),
+  );
   const item = { selected: false };
   vi.stubGlobal("iina", {
     overlay,
     input: { onKeyDown: vi.fn() },
-    mpv: { getString, getFlag: () => true, set: vi.fn() },
-    core: { window: { loaded: false }, status: { idle: true } },
+    mpv: {
+      getString,
+      getFlag: (key: string) =>
+        key === "pause" ? paused : key === "sub-visibility",
+      set: vi.fn(),
+    },
+    core: { window: { loaded: false }, status: { idle: false }, pause, resume },
     event: {
       on: (name: string, handler: (payload?: unknown) => void) => {
         handlers.set(name, handler);
@@ -71,6 +87,14 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   expect(cue?.text).toBe("How are you?");
   emit("phase2-overlay", { type: "rendered", cueId: cue?.id });
   expect(log).toHaveBeenCalledWith("LinguaLeo overlay loaded.");
+  emit("phase2-overlay", { type: "hover", inside: true });
+  expect(pause).not.toHaveBeenCalled();
+  pauseOnHover = true;
+  emit("iina.window-main.changed", true);
+  emit("phase2-overlay", { type: "hover", inside: true });
+  expect(pause).toHaveBeenCalledTimes(1);
+  emit("phase2-overlay", { type: "hover", inside: false });
+  expect(resume).toHaveBeenCalledTimes(1);
   emit("mpv.end-file");
   expect(vi.getTimerCount()).toBe(0);
   emit("iina.file-loaded");

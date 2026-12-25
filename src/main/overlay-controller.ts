@@ -95,6 +95,7 @@ export function createOverlayController({
   let cueId = 0;
   let painted = false;
   let replacePrimary = false;
+  let pauseOnHover = false;
   let lookupGeneration = 0;
   let authGeneration = 0;
   let signingIn = false;
@@ -145,7 +146,7 @@ export function createOverlayController({
       return;
     lastSample = sample;
     const changedTrack = track !== nextTrack;
-    if (changedTrack) playback.invalidatePause();
+    if (changedTrack) playback.invalidateLookupPause();
     painted = false;
     const previousCue = cue;
     track = nextTrack;
@@ -382,6 +383,10 @@ export function createOverlayController({
         if (value && painted && cue) playback.cueRendered();
       }
     },
+    setPauseOnHover(value: boolean) {
+      pauseOnHover = value;
+      if (!value) playback.setHovered(false);
+    },
     setEnabled(value: boolean) {
       if (enabled === value) return;
       enabled = value;
@@ -389,12 +394,14 @@ export function createOverlayController({
         playback.resetVisibilityOverride();
         poll();
       } else {
+        playback.setHovered(false);
         signOut();
         clearCue();
       }
     },
     overlayLoaded() {
       ready = false;
+      playback.setHovered(false);
       clearCue();
       send({ type: "hello" });
     },
@@ -413,7 +420,7 @@ export function createOverlayController({
       clearCue();
     },
     seekStarted() {
-      playback.invalidatePause();
+      playback.invalidateLookupPause();
       seeking = true;
       // Seeking invalidates the cue, not the selected track.
       clearCue(true);
@@ -442,6 +449,11 @@ export function createOverlayController({
         return;
       }
       if (!enabled || !ready) return;
+      if (message.type === "hover") {
+        if (!message.inside || (pauseOnHover && canPoll()))
+          playback.setHovered(message.inside);
+        return;
+      }
       if (
         message.type === "rendered" &&
         canPoll() &&

@@ -27,6 +27,8 @@ bun run pack
 
 If you already linked this checkout, rebuilding is enough; do not run `link` again. Restart IINA when convenient and choose **Plugin → Show LinguaLeo overlay**, or enable it in the plugin's Preferences. With live access off (the default), **Sign in to demo** uses fixtures; select `How are you` for canned translations and click a plus to try a simulated save. Click a word, drag across words, or click a word then Shift-click another to select a phrase. Use **Close** or press Escape while the overlay has keyboard focus to clear the highlight and release a pause owned by the plugin. Clicks on the video outside the popup go to IINA and may not dismiss the popup. The development archive is `dist/iina-lingualeo-0.0.3.iinaplgz`.
 
+**Pause playback while hovering over the overlay** is off by default. Enable it in the plugin’s Preferences to pause over the subtitles, translation popup, or account button. Moving away resumes only a pause the plugin started, and only if **Pause playback on lookup** isn’t still holding it.
+
 **Replace native primary text subtitles** is off by default. If you enable it, turn off the overlay from IINA's **Plugin** menu before unloading or updating the plugin. IINA does not guarantee a chance to restore native visibility on unload. To remove the development link, then run `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` and restart when convenient.
 
 ### Use live lookup
