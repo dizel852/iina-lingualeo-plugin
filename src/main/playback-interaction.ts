@@ -1,4 +1,4 @@
-interface Player {
+export interface Player {
   isPaused(): boolean;
   pause(): void;
   resume(): void;
