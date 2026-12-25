@@ -27,26 +27,20 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
 });
 
 test.each([
-  ["demo", "signed-out", "Sign in to demo"],
-  ["demo", "signed-in", "Sign out of demo"],
-  ["live", "signed-out", "Sign in to LinguaLeo"],
-  ["live", "signed-in", "Sign out of plugin"],
-  ["live", "signing-in", "Cancel sign-in"]
-] as const)(
-  "renders the account action for %s / %s",
-  (mode, session, label) => {
-    const html = renderToStaticMarkup(
-      <App
-        cue={null}
-        mode={mode}
-        session={session}
-        lookup={{ type: "idle" }}
-        send={vi.fn()}
-      />
-    );
-    expect(html).toContain(`>${label}</button>`);
-  }
-);
+  ["signed-out", "Sign in to LinguaLeo"],
+  ["signed-in", "Sign out of plugin"],
+  ["signing-in", "Cancel sign-in"]
+] as const)("renders the account action for %s", (session, label) => {
+  const html = renderToStaticMarkup(
+    <App
+      cue={null}
+      session={session}
+      lookup={{ type: "idle" }}
+      send={vi.fn()}
+    />
+  );
+  expect(html).toContain(`>${label}</button>`);
+});
 
 test("loading highlights the selected words and both intervening spaces", () => {
   const html = render({
@@ -74,8 +68,10 @@ test("each translation has its own save control, progress and saved state", () =
     ]
   } as const;
   expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
-  expect(render(lookup)).toContain('aria-label="Save in demo: Как дела?"');
-  expect(render(lookup)).toContain('aria-label="Demo saved: Как поживаете?"');
+  expect(render(lookup)).toContain('aria-label="Save to LinguaLeo: Как дела?"');
+  expect(render(lookup)).toContain(
+    'aria-label="Saved to LinguaLeo: Как поживаете?"'
+  );
   expect(
     render({
       ...lookup,

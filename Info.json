@@ -3,12 +3,11 @@
   "version": "0.0.3",
   "identifier": "local.iina.lingualeo",
   "author": { "name": "IINA LinguaLeo contributors" },
-  "description": "Interactive primary subtitles with offline demo and optional LinguaLeo lookup and vocabulary saving.",
+  "description": "Interactive primary subtitles with LinguaLeo lookup and vocabulary saving.",
   "entry": "main.js",
   "preferencesPage": "preferences.html",
   "preferenceDefaults": {
     "enabled": false,
-    "liveLookup": false,
     "pauseOnHover": false,
     "pauseOnLookup": true,
     "replacePrimary": false,

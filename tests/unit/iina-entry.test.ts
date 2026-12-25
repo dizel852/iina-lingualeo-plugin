@@ -8,6 +8,31 @@ const on = (name: string, handler: (payload?: unknown) => void) => {
   handlers.set(name, handler);
 };
 const emit = (name: string, payload?: unknown) => handlers.get(name)?.(payload);
+const credentials = {
+  email: "fixture@example.invalid",
+  password: "private-fixture-password"
+};
+
+function mockLoginWindow() {
+  return {
+    loadFile: vi.fn(),
+    setProperty: vi.fn(),
+    open: vi.fn(),
+    close: vi.fn(),
+    isOpen: () => true,
+    onMessage: on,
+    postMessage: vi.fn()
+  };
+}
+
+function readyLoginWindow(loginWindow: ReturnType<typeof mockLoginWindow>) {
+  emit(loginInput, { type: "ready" });
+  return loginWindow.postMessage.mock.lastCall?.[1].id;
+}
+
+function nativeReply(body: unknown) {
+  return { statusCode: 200, text: JSON.stringify(body) };
+}
 
 afterEach(() => {
   handlers.clear();
@@ -135,8 +160,15 @@ test.each([false, true])(
     const resume = vi.fn(() => {
       paused = false;
     });
+    const loginWindow = mockLoginWindow();
+    const post = vi
+      .fn()
+      .mockResolvedValueOnce(nativeReply(fixtures.login))
+      .mockResolvedValueOnce(nativeReply(fixtures.lookup));
     vi.stubGlobal("iina", {
       overlay,
+      standaloneWindow: loginWindow,
+      http: { post },
       input: { onKeyDown: vi.fn() },
       mpv: {
         getString,
@@ -179,6 +211,11 @@ test.each([false, true])(
     expect(overlay.setClickable).toHaveBeenLastCalledWith(true);
     expect(vi.getTimerCount()).toBe(1);
     emit("phase2-overlay", { type: "sign-in" });
+    emit(loginInput, {
+      type: "submit",
+      id: readyLoginWindow(loginWindow),
+      ...credentials
+    });
     await vi.advanceTimersByTimeAsync(0);
     emit("phase2-overlay", {
       type: "select-expression",
@@ -192,7 +229,7 @@ test.each([false, true])(
     });
     expect(paused).toBe(true);
 
-    // Fail before the pending demo lookup publishes its result.
+    // Fail before the pending lookup publishes its result.
     emit("phase2-overlay", { type: "overlay-failed" });
     expect(preferences.get("enabled")).toBe(false);
     expect(visible).toBe(true);
@@ -478,22 +515,15 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   expect(visible).toBe(false);
 });
 
-test("live mode opens a separate sign-in window and only sends authentication and explicit read-only lookup", async () => {
+test("an upgraded overlay stays offline until explicit sign-in submission, then supports read-only lookup", async () => {
   vi.useFakeTimers();
   const overlayPost = vi.fn();
-  const loginPost = vi.fn();
-  const signInPage = vi.fn();
+  const loginWindow = mockLoginWindow();
   const log = vi.fn();
   const post = vi
     .fn()
-    .mockResolvedValueOnce({
-      statusCode: 200,
-      text: JSON.stringify(fixtures.login)
-    })
-    .mockResolvedValueOnce({
-      statusCode: 200,
-      text: JSON.stringify(fixtures.lookup)
-    });
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
   vi.stubGlobal("iina", {
     overlay: {
       loadFile: vi.fn(),
@@ -503,15 +533,7 @@ test("live mode opens a separate sign-in window and only sends authentication an
       onMessage: on,
       postMessage: overlayPost
     },
-    standaloneWindow: {
-      loadFile: signInPage,
-      setProperty: vi.fn(),
-      open: vi.fn(),
-      close: vi.fn(),
-      isOpen: () => true,
-      onMessage: on,
-      postMessage: loginPost
-    },
+    standaloneWindow: loginWindow,
     http: { post },
     input: { onKeyDown: vi.fn() },
     mpv: {
@@ -526,7 +548,7 @@ test("live mode opens a separate sign-in window and only sends authentication an
       pause: vi.fn(),
       resume: vi.fn()
     },
-    preferences: { get: () => true },
+    preferences: { get: (key: string) => key === "enabled" },
     event: { on },
     console: { log },
     menu: { item: () => ({ selected: false }), addItem: vi.fn() }
@@ -538,45 +560,61 @@ test("live mode opens a separate sign-in window and only sends authentication an
     overlayPost.mock.calls.flatMap(
       ([, payload]) => decodeMainMessage(payload) ?? []
     );
-  const credentials = {
-    email: "fixture@example.invalid",
-    password: "private-fixture-password"
-  };
-  emit("phase2-overlay", { type: "sign-in", ...credentials });
-  expect(signInPage).not.toHaveBeenCalled();
-  emit("phase2-overlay", { type: "sign-in" });
-  expect(signInPage).toHaveBeenCalledExactlyOnceWith("login/index.html");
   expect(post).not.toHaveBeenCalled();
-  emit(loginInput, { type: "ready" });
-  const id = loginPost.mock.lastCall?.[1].id;
-  emit(loginInput, { type: "submit", id, ...credentials });
-  await vi.advanceTimersByTimeAsync(0);
-  expect(messages()).toContainEqual({
-    type: "session",
-    mode: "live",
-    state: "signed-in"
-  });
-  expect(post).toHaveBeenCalledTimes(1);
   const cue = messages().flatMap((message) =>
     message.type === "cue" && message.cue ? [message.cue] : []
   )[0];
-  emit("phase2-overlay", {
+  const selection = {
     type: "select-expression",
     cueId: cue?.id,
     start: 0,
     end: 11
+  };
+  emit("phase2-overlay", selection);
+  expect(messages()).toContainEqual(
+    expect.objectContaining({
+      type: "lookup",
+      state: expect.objectContaining({
+        type: "error",
+        message: "Sign in before looking up a subtitle."
+      })
+    })
+  );
+  expect(post).not.toHaveBeenCalled();
+  emit("phase2-overlay", { type: "sign-in", ...credentials });
+  expect(loginWindow.loadFile).not.toHaveBeenCalled();
+  emit("phase2-overlay", { type: "sign-in" });
+  expect(loginWindow.loadFile).toHaveBeenCalledExactlyOnceWith(
+    "login/index.html"
+  );
+  expect(post).not.toHaveBeenCalled();
+  const canceledId = readyLoginWindow(loginWindow);
+  emit(loginInput, { type: "cancel", id: canceledId });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).not.toHaveBeenCalled();
+
+  emit("phase2-overlay", { type: "sign-in" });
+  const id = readyLoginWindow(loginWindow);
+  emit(loginInput, { type: "submit", id: canceledId, ...credentials });
+  expect(post).not.toHaveBeenCalled();
+  emit(loginInput, { type: "submit", id, ...credentials });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(messages()).toContainEqual({
+    type: "session",
+    state: "signed-in"
   });
+  expect(post).toHaveBeenCalledTimes(1);
+  emit("phase2-overlay", selection);
   await vi.advanceTimersByTimeAsync(0);
   expect(messages()).toContainEqual(
     expect.objectContaining({
       type: "lookup",
-      state: expect.objectContaining({ type: "result" })
+      state: expect.objectContaining({ type: "result", saveUnavailable: true })
     })
   );
   emit("phase2-overlay", { type: "sign-out" });
   expect(messages()).toContainEqual({
     type: "session",
-    mode: "live",
     state: "signed-out"
   });
   expect(post.mock.calls.map(([url]) => url)).toEqual([
@@ -584,7 +622,11 @@ test("live mode opens a separate sign-in window and only sends authentication an
     "https://api.lingualeo.com/gettranslates"
   ]);
   expect(
-    JSON.stringify([messages(), loginPost.mock.calls, log.mock.calls])
+    JSON.stringify([
+      messages(),
+      loginWindow.postMessage.mock.calls,
+      log.mock.calls
+    ])
   ).not.toMatch(/private-fixture-password|fixture@example|synthetic-refresh/);
   expect(log).toHaveBeenCalledWith("LinguaLeo login: HTTP 200");
   expect(log).toHaveBeenCalledWith("LinguaLeo lookup: HTTP 200");
