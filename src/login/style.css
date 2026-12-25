@@ -1,0 +1,103 @@
+:root {
+  font:
+    14px / 1.35 -apple-system,
+    BlinkMacSystemFont,
+    sans-serif;
+  color-scheme: dark;
+  background: #181a1d;
+  color: #fff;
+}
+
+body {
+  display: grid;
+  box-sizing: border-box;
+  min-height: 100vh;
+  margin: 0;
+  padding: 1rem;
+}
+
+main {
+  box-sizing: border-box;
+  width: min(100%, 26rem);
+  margin: auto;
+  padding: 1.35rem;
+  border-radius: 0.85rem;
+  background: #222427;
+  box-shadow: 0 5px 24px rgb(0 0 0 / 35%);
+}
+
+h1 {
+  margin: 0 0 1.15rem;
+  font-size: 1.55rem;
+  line-height: 1.2;
+}
+
+form {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.3rem;
+}
+
+input,
+button {
+  padding: 0.55rem 0.75rem;
+  border: 1px solid #737982;
+  border-radius: 0.4rem;
+  color: inherit;
+  font: inherit;
+}
+
+input {
+  background: #181a1d;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  margin-top: 0.25rem;
+}
+
+button {
+  background: transparent;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: rgb(255 255 255 / 10%);
+}
+
+#submit {
+  border-color: #638dd1;
+  background: #235bb5;
+  font-weight: 600;
+}
+
+#submit:hover:not(:disabled) {
+  background: #2c65bd;
+}
+
+#submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 2px solid #80d5ff;
+  outline-offset: 2px;
+}
+
+.privacy-note {
+  margin: 1rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgb(255 255 255 / 12%);
+  color: #b9bdc4;
+  font-size: 0.9rem;
+}
