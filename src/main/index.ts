@@ -101,6 +101,7 @@ function readPreference() {
   controller.setClient(liveLookup ? live : demo, liveLookup ? "live" : "demo");
   toggle.selected = enabled;
   if (!enabled) controller.setEnabled(false);
+  controller.setPauseOnHover(preferences.get("pauseOnHover") === true);
   // shortcut: opt-in replacement until IINA exposes a plugin unload callback for restoring visibility.
   controller.setReplacePrimary(preferences.get("replacePrimary") === true);
   if (enabled) controller.setEnabled(true);

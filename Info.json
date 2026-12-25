@@ -9,6 +9,7 @@
   "preferenceDefaults": {
     "enabled": false,
     "liveLookup": false,
+    "pauseOnHover": false,
     "pauseOnLookup": true,
     "replacePrimary": false,
     "wordSetId": 0

@@ -1,6 +1,7 @@
 import {
   Fragment,
   type PointerEvent,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -292,6 +293,25 @@ export function App({
       : undefined;
   const overlay = useRef<HTMLElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const hoverPoint = useRef<{ x: number; y: number } | null>(null);
+
+  function trackHover(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== "mouse") return;
+    const wasHovered = hoverPoint.current !== null;
+    hoverPoint.current = { x: event.clientX, y: event.clientY };
+    if (!wasHovered) send({ type: "hover", inside: true });
+  }
+
+  const endHover = useCallback(() => {
+    if (!hoverPoint.current) return;
+    hoverPoint.current = null;
+    send({ type: "hover", inside: false });
+  }, [send]);
+
+  useEffect(() => {
+    window.addEventListener("blur", endHover);
+    return () => window.removeEventListener("blur", endHover);
+  }, [endHover]);
 
   useEffect(() => {
     if (!popupOpen) return;
@@ -368,11 +388,27 @@ export function App({
     return () => window.removeEventListener("resize", place);
   }, [cue, lookup, replacePrimary]);
 
+  // WebKit need not send a leave event when the hovered cue or popup is removed.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Recheck after content or positioning changes.
+  useLayoutEffect(() => {
+    const point = hoverPoint.current;
+    if (
+      point &&
+      !overlay.current?.contains(document.elementFromPoint(point.x, point.y))
+    )
+      endHover();
+  }, [cue, lookup, replacePrimary, endHover]);
+
   return (
     <section
       ref={overlay}
       aria-label="LinguaLeo"
-      className={replacePrimary ? undefined : "keep-native"}
+      className={replacePrimary ? "overlay" : "overlay keep-native"}
+      onPointerEnter={trackHover}
+      onPointerMove={trackHover}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse") endHover();
+      }}
     >
       <div className="account">
         <button

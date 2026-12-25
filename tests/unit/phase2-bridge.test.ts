@@ -82,6 +82,10 @@ function setup(mode: "demo" | "live" = "demo") {
     readCue,
     add,
     wordSetId,
+    setPaused: (value: boolean) => {
+      paused = value;
+      playback.pauseChanged(value);
+    },
     useCue: (text: string, track = "1", start?: number) => {
       sample = { text, track, start };
     },
@@ -202,6 +206,76 @@ test("hiding the same subtitle track dismisses the lookup and releases its pause
   });
   expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
   expect(resume).toHaveBeenCalledTimes(1);
+});
+
+test("hover pause is opt-in, releases on exit or disable, and respects an existing pause", async () => {
+  const { controller, pause, resume, setPaused } = setup();
+  const enter = () => controller.receive({ type: "hover", inside: true });
+  const leave = () => controller.receive({ type: "hover", inside: false });
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+  await enter();
+  expect(pause).not.toHaveBeenCalled();
+
+  controller.setPauseOnHover(true);
+  await controller.receive({ type: "hover", inside: "true" });
+  expect(pause).not.toHaveBeenCalled();
+  await enter();
+  await enter();
+  expect(pause).toHaveBeenCalledTimes(1);
+  await leave();
+  expect(resume).toHaveBeenCalledTimes(1);
+
+  setPaused(true);
+  await enter();
+  await leave();
+  expect(resume).toHaveBeenCalledTimes(1);
+  setPaused(false);
+  await enter();
+  setPaused(false);
+  await leave();
+  expect(resume).toHaveBeenCalledTimes(1);
+
+  await enter();
+  controller.setPauseOnHover(false);
+  expect(resume).toHaveBeenCalledTimes(2);
+  controller.setPauseOnHover(true);
+  await enter();
+  controller.setEnabled(false);
+  expect(resume).toHaveBeenCalledTimes(3);
+  await enter();
+  expect(pause).toHaveBeenCalledTimes(4);
+});
+
+test("hover and lookup each keep the plugin's pause until both are released", async () => {
+  const { controller, useCue, send, session, pause, resume } = setup();
+  useCue("How are you?");
+  controller.setEnabled(true);
+  controller.setPauseOnHover(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  const enter = () => controller.receive({ type: "hover", inside: true });
+  const leave = () => controller.receive({ type: "hover", inside: false });
+  const close = () => controller.receive({ type: "close-lookup" });
+  const lookup = () => controller.receive(select(cue, 0, 12));
+
+  await enter();
+  await lookup();
+  await leave();
+  expect(resume).not.toHaveBeenCalled();
+  await close();
+  expect(resume).toHaveBeenCalledTimes(1);
+
+  await lookup();
+  await enter();
+  await close();
+  expect(resume).toHaveBeenCalledTimes(1);
+  await leave();
+  expect(resume).toHaveBeenCalledTimes(2);
+  expect(pause).toHaveBeenCalledTimes(2);
 });
 
 test("a lookup after session expiry updates the overlay sign-in control", async () => {
