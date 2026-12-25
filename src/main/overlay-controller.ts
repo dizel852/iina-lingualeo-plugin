@@ -16,7 +16,7 @@ import {
   type OverlayMessage,
   parseOverlayMessage
 } from "../shared/bridge";
-import type { createPlaybackInteraction } from "./playback-interaction";
+import { createPlaybackInteraction, type Player } from "./playback-interaction";
 
 export interface PrimarySample {
   readonly track: string;
@@ -36,7 +36,8 @@ interface LookupSession {
 interface ControllerOptions {
   readCue(): PrimarySample | null;
   send(message: MainMessage): void;
-  playback: ReturnType<typeof createPlaybackInteraction>;
+  onOverlayFailed(): void;
+  player: Player;
   pauseOnLookup(): boolean;
   wordSetId(): unknown;
   client: LookupSession;
@@ -94,16 +95,18 @@ type ResultView = Extract<LookupView, { type: "result" }>;
 export function createOverlayController({
   readCue,
   send,
-  playback,
+  onOverlayFailed,
+  player,
   pauseOnLookup,
   wordSetId,
   client: initialClient
 }: ControllerOptions) {
+  const playback = createPlaybackInteraction(player);
   let client = initialClient;
   let mode: LookupMode = "demo";
   let enabled = false;
   let active = false;
-  let ready = false;
+  let readiness: "unloaded" | "waiting" | "ready" = "unloaded";
   let seeking = false;
   let cue: SubtitleCue | null = null;
   let track: string | null = null;
@@ -120,7 +123,8 @@ export function createOverlayController({
   let savePending = false;
   let saveStates = new Map<string, CandidateSave>();
 
-  const canPoll = () => enabled && active && ready && !seeking;
+  const isReady = () => readiness === "ready";
+  const canPoll = () => enabled && active && isReady() && !seeking;
   const postSession = () =>
     send({
       type: "session",
@@ -132,7 +136,7 @@ export function createOverlayController({
     lookupGeneration += 1;
     resultView = undefined;
     playback.closeLookup();
-    if (ready) send({ type: "lookup", state: { type: "idle" } });
+    if (isReady()) send({ type: "lookup", state: { type: "idle" } });
   }
 
   function clearCue(keepTrack = false) {
@@ -144,7 +148,7 @@ export function createOverlayController({
     cue = null;
     painted = false;
     clearLookup();
-    if (ready) send({ type: "cue", cue: null });
+    if (isReady()) send({ type: "cue", cue: null });
   }
 
   function publishCue(
@@ -191,7 +195,7 @@ export function createOverlayController({
     signingIn = false;
     client.signOut();
     clearLookup();
-    if (ready) postSession();
+    if (isReady()) postSession();
   }
 
   async function signIn() {
@@ -395,14 +399,14 @@ export function createOverlayController({
     }
     states.set(key, saveFeedback(saved));
     savePending = false;
-    if (ready && states === saveStates && saved.state !== "confirmed")
+    if (isReady() && states === saveStates && saved.state !== "confirmed")
       postSession();
     postResult();
   }
 
   function markReady() {
-    if (ready) return;
-    ready = true;
+    if (readiness !== "waiting") return;
+    readiness = "ready";
     send({ type: "presentation", replacePrimary });
     postSession();
     clearCue();
@@ -417,22 +421,59 @@ export function createOverlayController({
     if (replacePrimary) playback.cueRendered();
   }
 
+  function updateHover(inside: boolean) {
+    if (!inside || (pauseOnHover && canPoll())) playback.setHovered(inside);
+  }
+
+  function setEnabled(value: boolean) {
+    if (enabled === value) return;
+    enabled = value;
+    if (enabled) {
+      playback.resetVisibilityOverride();
+      poll();
+    } else {
+      playback.setHovered(false);
+      signOut();
+      clearCue();
+    }
+  }
+
+  function overlayFailed() {
+    readiness = "unloaded";
+    setEnabled(false);
+    onOverlayFailed();
+  }
+
+  function pollSafely() {
+    try {
+      poll();
+    } catch {
+      overlayFailed();
+    }
+  }
+
   return {
     canPoll,
-    isReady: () => ready,
-    poll,
+    isReady,
+    poll: pollSafely,
+    pauseChanged: playback.pauseChanged,
+    hidePrimary() {
+      if (!playback.hideOwnedPrimary()) return false;
+      pollSafely();
+      return true;
+    },
     setClient(next: LookupSession, nextMode: LookupMode) {
       if (next === client) return;
       signOut();
       client = next;
       mode = nextMode;
-      if (ready) postSession();
+      if (isReady()) postSession();
     },
     setReplacePrimary(value: boolean) {
       if (replacePrimary === value) return;
       replacePrimary = value;
       if (!value) playback.restorePrimary();
-      if (ready) {
+      if (isReady()) {
         send({ type: "presentation", replacePrimary });
         poll();
         if (value && painted && cue) playback.cueRendered();
@@ -442,20 +483,10 @@ export function createOverlayController({
       pauseOnHover = value;
       if (!value) playback.setHovered(false);
     },
-    setEnabled(value: boolean) {
-      if (enabled === value) return;
-      enabled = value;
-      if (enabled) {
-        playback.resetVisibilityOverride();
-        poll();
-      } else {
-        playback.setHovered(false);
-        signOut();
-        clearCue();
-      }
-    },
+    setEnabled,
+    overlayFailed,
     overlayLoaded() {
-      ready = false;
+      readiness = "waiting";
       playback.setHovered(false);
       clearCue();
       send({ type: "hello" });
@@ -486,21 +517,22 @@ export function createOverlayController({
     },
     close() {
       playback.invalidatePause();
-      ready = false;
+      readiness = "unloaded";
       active = false;
       signOut();
       clearCue();
     },
     async receive(value: unknown) {
+      if (readiness === "unloaded") return;
       const message = parseOverlayMessage(value);
 
       if (!message) return;
+      if (message.type === "overlay-failed") return overlayFailed();
       if (message.type === "ready") return markReady();
-      if (!enabled || !ready) return;
+      if (!enabled || !isReady()) return;
       switch (message.type) {
         case "hover":
-          if (!message.inside || (pauseOnHover && canPoll()))
-            playback.setHovered(message.inside);
+          updateHover(message.inside);
           break;
         case "rendered":
           markRendered(message.cueId);

@@ -2,7 +2,6 @@ import { expect, test, vi } from "vitest";
 import type { SubtitleCue } from "../../src/domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
 import { createOverlayController } from "../../src/main/overlay-controller";
-import { createPlaybackInteraction } from "../../src/main/playback-interaction";
 import {
   decodeMainMessage,
   encodeMainMessage,
@@ -51,17 +50,17 @@ function setup(mode: "demo" | "live" = "demo") {
   const setPrimaryVisible = vi.fn((value: boolean) => {
     visible = value;
   });
-  const playback = createPlaybackInteraction({
-    pause,
-    resume,
-    setPrimaryVisible,
-    isPaused: () => paused,
-    isPrimaryVisible: () => visible
-  });
   const controller = createOverlayController({
     readCue,
     send,
-    playback,
+    onOverlayFailed: vi.fn(),
+    player: {
+      pause,
+      resume,
+      setPrimaryVisible,
+      isPaused: () => paused,
+      isPrimaryVisible: () => visible
+    },
     pauseOnLookup: () => true,
     client: { session, signIn, signOut, lookup, add },
     wordSetId
@@ -69,6 +68,7 @@ function setup(mode: "demo" | "live" = "demo") {
   if (mode === "live")
     controller.setClient({ session, signIn, signOut, lookup, add }, mode);
   controller.setReplacePrimary(true);
+  controller.overlayLoaded();
   return {
     controller,
     send,
@@ -84,7 +84,7 @@ function setup(mode: "demo" | "live" = "demo") {
     wordSetId,
     setPaused: (value: boolean) => {
       paused = value;
-      playback.pauseChanged(value);
+      controller.pauseChanged(value);
     },
     useCue: (text: string, track = "1", start?: number) => {
       sample = { text, track, start };
@@ -147,6 +147,26 @@ test("only a ready, enabled player emits changed primary cues; stale and arbitra
   expect(setPrimaryVisible).toHaveBeenLastCalledWith(true);
   await controller.receive({ type: "sign-in" });
   expect(readCue).toHaveBeenCalledTimes(4);
+});
+
+test("a failed overlay cannot become ready again before a new load", async () => {
+  const { controller, readCue, send, useCue } = setup();
+  useCue("How are you?");
+  controller.mediaLoaded();
+  controller.setEnabled(true);
+  await controller.receive({ type: "ready" });
+  controller.overlayFailed();
+  send.mockClear();
+  readCue.mockClear();
+
+  await controller.receive({ type: "ready" });
+  controller.setEnabled(true);
+  expect(send).not.toHaveBeenCalled();
+  expect(readCue).not.toHaveBeenCalled();
+
+  controller.overlayLoaded();
+  await controller.receive({ type: "ready" });
+  expect(actualCue(send.mock.calls)?.text).toBe("How are you?");
 });
 
 test("demo sign-in and explicitly requested lookup expose renderable fields only", async () => {

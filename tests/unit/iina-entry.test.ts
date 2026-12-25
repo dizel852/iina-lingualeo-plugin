@@ -4,6 +4,9 @@ import { loginInput } from "../../src/shared/login-bridge";
 import fixtures from "../fixtures/lingualeo.json";
 
 const handlers = new Map<string, (payload?: unknown) => void>();
+const on = (name: string, handler: (payload?: unknown) => void) => {
+  handlers.set(name, handler);
+};
 const emit = (name: string, payload?: unknown) => handlers.get(name)?.(payload);
 
 afterEach(() => {
@@ -21,9 +24,7 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
     hide: vi.fn(),
     setClickable: vi.fn(),
     postMessage: vi.fn(),
-    onMessage: (name: string, handler: (payload?: unknown) => void) => {
-      handlers.set(name, handler);
-    }
+    onMessage: on
   };
   const getString = vi.fn((name: string) =>
     name === "sid" ? "1" : "How are you?"
@@ -52,11 +53,7 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
       set: vi.fn()
     },
     core: { window: { loaded: false }, status: { idle: false }, pause, resume },
-    event: {
-      on: (name: string, handler: (payload?: unknown) => void) => {
-        handlers.set(name, handler);
-      }
-    },
+    event: { on },
     preferences: { get: getPreference },
     menu: { item: () => item, addItem: vi.fn() },
     console: { log }
@@ -114,6 +111,134 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
   expect(overlay.hide).toHaveBeenCalled();
 });
 
+test.each([false, true])(
+  "render failure restores playback ownership and ignores stale work (already paused: %s)",
+  async (alreadyPaused) => {
+    vi.useFakeTimers();
+    let paused = alreadyPaused;
+    let visible = true;
+    const preferences = new Map<string, boolean>([
+      ["enabled", true],
+      ["replacePrimary", true]
+    ]);
+    const overlay = {
+      loadFile: vi.fn(),
+      show: vi.fn(),
+      hide: vi.fn(),
+      setClickable: vi.fn(),
+      postMessage: vi.fn(),
+      onMessage: on
+    };
+    const getString = vi.fn((key: string) =>
+      key === "sid" ? "1" : key === "sub-text" ? "How are you?" : null
+    );
+    const resume = vi.fn(() => {
+      paused = false;
+    });
+    vi.stubGlobal("iina", {
+      overlay,
+      input: { onKeyDown: vi.fn() },
+      mpv: {
+        getString,
+        getFlag: (key: string) =>
+          key === "pause" ? paused : key === "sub-visibility" && visible,
+        set: (_key: string, value: boolean) => {
+          visible = value;
+        }
+      },
+      core: {
+        window: { loaded: true },
+        status: { idle: false },
+        pause: () => {
+          paused = true;
+        },
+        resume
+      },
+      event: { on },
+      preferences: {
+        get: (key: string) => preferences.get(key),
+        set: (key: string, value: boolean) => preferences.set(key, value),
+        sync: vi.fn()
+      },
+      menu: { item: () => ({ selected: false }), addItem: vi.fn() },
+      console: { log: vi.fn() }
+    });
+    const lastMessage = () =>
+      decodeMainMessage(overlay.postMessage.mock.lastCall?.[1]);
+    await import("../../src/main/index");
+    emit("iina.plugin-overlay-loaded");
+    emit("phase2-overlay", { type: "ready" });
+    const message = lastMessage();
+
+    if (message?.type !== "cue" || !message.cue)
+      throw new Error("Expected a rendered cue.");
+    const cueId = message.cue.id;
+    emit("phase2-overlay", { type: "rendered", cueId });
+    expect(visible).toBe(false);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(true);
+    expect(vi.getTimerCount()).toBe(1);
+    emit("phase2-overlay", { type: "sign-in" });
+    await vi.advanceTimersByTimeAsync(0);
+    emit("phase2-overlay", {
+      type: "select-expression",
+      cueId,
+      start: 0,
+      end: 11
+    });
+    expect(lastMessage()).toMatchObject({
+      type: "lookup",
+      state: { type: "loading" }
+    });
+    expect(paused).toBe(true);
+
+    // Fail before the pending demo lookup publishes its result.
+    emit("phase2-overlay", { type: "overlay-failed" });
+    expect(preferences.get("enabled")).toBe(false);
+    expect(visible).toBe(true);
+    expect(paused).toBe(alreadyPaused);
+    expect(resume).toHaveBeenCalledTimes(alreadyPaused ? 0 : 1);
+    expect(overlay.hide).toHaveBeenCalledOnce();
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(false);
+
+    overlay.postMessage.mockClear();
+    getString.mockClear();
+    emit("phase2-overlay", { type: "ready" });
+    emit("phase2-overlay", { type: "rendered", cueId });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(preferences.get("enabled")).toBe(false);
+    expect(overlay.loadFile).toHaveBeenCalledOnce();
+    expect(getString).not.toHaveBeenCalled();
+    expect(overlay.postMessage).not.toHaveBeenCalled();
+    expect(visible).toBe(true);
+
+    preferences.set("enabled", true);
+    emit("iina.window-main.changed", true);
+    emit("phase2-overlay", { type: "ready" });
+    emit("phase2-overlay", { type: "rendered", cueId });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(overlay.loadFile).toHaveBeenCalledTimes(2);
+    expect(getString).not.toHaveBeenCalled();
+    expect(overlay.postMessage).not.toHaveBeenCalled();
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(visible).toBe(true);
+
+    emit("iina.plugin-overlay-loaded");
+    emit("phase2-overlay", { type: "ready" });
+    const reloaded = lastMessage();
+
+    if (reloaded?.type !== "cue" || !reloaded.cue)
+      throw new Error("Expected a new cue after reload.");
+    expect(reloaded.cue.id).not.toBe(cueId);
+    emit("phase2-overlay", { type: "rendered", cueId });
+    expect(visible).toBe(true);
+    emit("phase2-overlay", { type: "rendered", cueId: reloaded.cue.id });
+    expect(visible).toBe(false);
+  }
+);
+
 test("V hides the overlay-owned primary without flashing native subtitles and the next V brings it back", async () => {
   vi.useFakeTimers();
   let visible = true;
@@ -123,13 +248,12 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   const bindings = { v: { action: "cycle sub-visibility" } };
   const onKeyDown = vi.fn<IINA.API.Input["onKeyDown"]>();
   const postMessage = vi.fn();
-  const on = (name: string, handler: (payload?: unknown) => void) => {
-    handlers.set(name, handler);
-  };
+  const hide = vi.fn();
   vi.stubGlobal("iina", {
     overlay: {
       loadFile: vi.fn(),
       show: vi.fn(),
+      hide,
       setClickable: vi.fn(),
       onMessage: on,
       postMessage
@@ -143,7 +267,7 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
     },
     core: { window: { loaded: true }, status: { idle: false } },
     event: { on },
-    preferences: { get: () => true },
+    preferences: { get: () => true, set: vi.fn(), sync: vi.fn() },
     menu: { item: () => ({ selected: false }), addItem: vi.fn() },
     console: { log: vi.fn() }
   });
@@ -187,13 +311,19 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   expect(set).toHaveBeenCalledTimes(2);
   bindings.v.action = "cycle pause";
   expect(pressV()).toBe(false);
+
+  bindings.v.action = "cycle sub-visibility";
+  postMessage.mockImplementationOnce(() => {
+    throw new Error("Could not publish the cleared cue.");
+  });
+  expect(pressV()).toBe(true);
+  expect(pressV(true)).toBe(true);
+  expect(hide).toHaveBeenCalledOnce();
+  expect(visible).toBe(false);
 });
 
 test("live mode opens a separate sign-in window and only sends authentication and explicit read-only lookup", async () => {
   vi.useFakeTimers();
-  const on = (name: string, handler: (payload?: unknown) => void) => {
-    handlers.set(name, handler);
-  };
   const overlayPost = vi.fn();
   const loginPost = vi.fn();
   const signInPage = vi.fn();
