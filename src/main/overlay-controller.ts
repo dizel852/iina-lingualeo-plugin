@@ -394,6 +394,23 @@ export function createOverlayController({
     postResult();
   }
 
+  function markReady() {
+    if (ready) return;
+    ready = true;
+    send({ type: "presentation", replacePrimary });
+    postSession();
+    clearCue();
+    poll();
+  }
+
+  function markRendered(renderedCueId: string) {
+    if (!canPoll() || cue?.id !== renderedCueId || painted) return;
+    poll();
+    if (cue?.id !== renderedCueId) return;
+    painted = true;
+    if (replacePrimary) playback.cueRendered();
+  }
+
   return {
     canPoll,
     isReady: () => ready,
@@ -471,38 +488,32 @@ export function createOverlayController({
     async receive(value: unknown) {
       const message = parseOverlayMessage(value);
       if (!message) return;
-      if (message.type === "ready") {
-        if (ready) return;
-        ready = true;
-        send({ type: "presentation", replacePrimary });
-        postSession();
-        clearCue();
-        poll();
-        return;
-      }
+      if (message.type === "ready") return markReady();
       if (!enabled || !ready) return;
-      if (message.type === "hover") {
-        if (!message.inside || (pauseOnHover && canPoll()))
-          playback.setHovered(message.inside);
-        return;
+      switch (message.type) {
+        case "hover":
+          if (!message.inside || (pauseOnHover && canPoll()))
+            playback.setHovered(message.inside);
+          break;
+        case "rendered":
+          markRendered(message.cueId);
+          break;
+        case "sign-in":
+          await signIn();
+          break;
+        case "sign-out":
+          signOut();
+          break;
+        case "close-lookup":
+          clearLookup();
+          break;
+        case "select-expression":
+          await lookup(message);
+          break;
+        case "save-translation":
+          await saveTranslation(message);
+          break;
       }
-      if (
-        message.type === "rendered" &&
-        canPoll() &&
-        cue &&
-        message.cueId === cue.id &&
-        !painted
-      ) {
-        poll();
-        if (cue?.id !== message.cueId) return;
-        painted = true;
-        if (replacePrimary) playback.cueRendered();
-      } else if (message.type === "sign-in") await signIn();
-      else if (message.type === "sign-out") signOut();
-      else if (message.type === "close-lookup") clearLookup();
-      else if (message.type === "select-expression") await lookup(message);
-      else if (message.type === "save-translation")
-        await saveTranslation(message);
     },
   };
 }
