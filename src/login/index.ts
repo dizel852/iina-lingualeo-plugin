@@ -22,7 +22,7 @@ const cancel = document.querySelector<HTMLButtonElement>("#cancel");
 if (bridge && form && email && password && submit && cancel) {
   let id: number | undefined;
 
-  const handlePromptReady = (value: { id?: unknown }) => {
+  const handlePromptId = (value: { id?: unknown }) => {
     if (typeof value?.id !== "number" || id !== undefined) return;
     id = value.id;
     submit.disabled = false;
@@ -47,7 +47,7 @@ if (bridge && form && email && password && submit && cancel) {
     if (event.key === "Escape") cancelLogin();
   }
 
-  bridge.onMessage(loginOutput, handlePromptReady);
+  bridge.onMessage(loginOutput, handlePromptId);
   form.addEventListener("submit", submitCredentials);
   cancel.addEventListener("click", cancelLogin);
   document.addEventListener("keydown", cancelOnEscape);
