@@ -224,33 +224,36 @@ export function createOverlayController({
     }
   }
 
-  async function lookup({
-    cueId: requestedId,
-    start,
-    end
-  }: Extract<OverlayMessage, { type: "select-expression" }>) {
-    if (!canPoll()) return;
-    poll();
-    if (!cue || cue.id !== requestedId) return;
-    const range = { cueId: requestedId, start, end };
-    const selection = selectExpression(cue, start, end);
+  function destination() {
+    const value = mode === "demo" ? 3 : wordSetId();
+    return typeof value === "number" && Number.isSafeInteger(value) && value > 0
+      ? value
+      : undefined;
+  }
 
-    if (!selection) {
-      if (end <= cue.text.length && end - start > maxLookupLength) {
-        lookupGeneration += 1;
-        resultView = undefined;
-        send({
-          type: "lookup",
-          state: {
-            type: "error",
-            message: `Select ${maxLookupLength} characters or fewer.`,
-            selection: range
-          }
-        });
+  const saveKey = (set: number, expression: string, translation: string) =>
+    JSON.stringify([set, expression, translation]);
+
+  function postResult() {
+    const result = resultView;
+    const set = resultSet;
+
+    if (!result) return;
+    send({
+      type: "lookup",
+      state: {
+        ...result,
+        ...(set === undefined && { saveUnavailable: true }),
+        ...(savePending && { saving: true }),
+        candidates: result.candidates.map((candidate) => {
+          const save =
+            set === undefined
+              ? undefined
+              : saveStates.get(saveKey(set, result.expression, candidate.text));
+          return save ? { ...candidate, save } : candidate;
+        })
       }
-      return;
-    }
-    await requestLookup(selection, range);
+    });
   }
 
   async function requestLookup(
@@ -313,36 +316,54 @@ export function createOverlayController({
     }
   }
 
-  function destination() {
-    const value = mode === "demo" ? 3 : wordSetId();
-    return typeof value === "number" && Number.isSafeInteger(value) && value > 0
-      ? value
-      : undefined;
+  async function lookup({
+    cueId: requestedId,
+    start,
+    end
+  }: Extract<OverlayMessage, { type: "select-expression" }>) {
+    if (!canPoll()) return;
+    poll();
+    if (!cue || cue.id !== requestedId) return;
+    const range = { cueId: requestedId, start, end };
+    const selection = selectExpression(cue, start, end);
+
+    if (!selection) {
+      if (end <= cue.text.length && end - start > maxLookupLength) {
+        lookupGeneration += 1;
+        resultView = undefined;
+        send({
+          type: "lookup",
+          state: {
+            type: "error",
+            message: `Select ${maxLookupLength} characters or fewer.`,
+            selection: range
+          }
+        });
+      }
+      return;
+    }
+    await requestLookup(selection, range);
   }
 
-  const saveKey = (set: number, expression: string, translation: string) =>
-    JSON.stringify([set, expression, translation]);
-
-  function postResult() {
-    const result = resultView;
-    const set = resultSet;
-
-    if (!result) return;
-    send({
-      type: "lookup",
-      state: {
-        ...result,
-        ...(set === undefined && { saveUnavailable: true }),
-        ...(savePending && { saving: true }),
-        candidates: result.candidates.map((candidate) => {
-          const save =
-            set === undefined
-              ? undefined
-              : saveStates.get(saveKey(set, result.expression, candidate.text));
-          return save ? { ...candidate, save } : candidate;
-        })
-      }
-    });
+  async function persistTranslation(
+    key: string,
+    states: typeof saveStates,
+    entry: VocabularyEntry
+  ) {
+    states.set(key, { state: "saving" });
+    savePending = true;
+    postResult();
+    let saved: SaveResult;
+    try {
+      saved = await client.add(entry);
+    } catch {
+      saved = { state: "unknown", reason: "unexpected-response" };
+    }
+    states.set(key, saveFeedback(saved));
+    savePending = false;
+    if (isReady() && states === saveStates && saved.state !== "confirmed")
+      postSession();
+    postResult();
   }
 
   async function saveTranslation({
@@ -381,27 +402,6 @@ export function createOverlayController({
       translation: candidate.text,
       wordSetId: set
     });
-  }
-
-  async function persistTranslation(
-    key: string,
-    states: typeof saveStates,
-    entry: VocabularyEntry
-  ) {
-    states.set(key, { state: "saving" });
-    savePending = true;
-    postResult();
-    let saved: SaveResult;
-    try {
-      saved = await client.add(entry);
-    } catch {
-      saved = { state: "unknown", reason: "unexpected-response" };
-    }
-    states.set(key, saveFeedback(saved));
-    savePending = false;
-    if (isReady() && states === saveStates && saved.state !== "confirmed")
-      postSession();
-    postResult();
   }
 
   function markReady() {
