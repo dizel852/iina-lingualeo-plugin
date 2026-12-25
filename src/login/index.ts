@@ -1,7 +1,7 @@
 import {
   type LoginMessage,
   loginInput,
-  loginOutput,
+  loginOutput
 } from "../shared/login-bridge";
 
 const bridge = (
