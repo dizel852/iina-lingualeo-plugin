@@ -27,26 +27,20 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
 });
 
 test.each([
-  ["demo", "signed-out", "Sign in to demo"],
-  ["demo", "signed-in", "Sign out of demo"],
-  ["live", "signed-out", "Sign in to LinguaLeo"],
-  ["live", "signed-in", "Sign out of plugin"],
-  ["live", "signing-in", "Cancel sign-in"]
-] as const)(
-  "renders the account action for %s / %s",
-  (mode, session, label) => {
-    const html = renderToStaticMarkup(
-      <App
-        cue={null}
-        mode={mode}
-        session={session}
-        lookup={{ type: "idle" }}
-        send={vi.fn()}
-      />
-    );
-    expect(html).toContain(`>${label}</button>`);
-  }
-);
+  ["signed-out", "Sign in to LinguaLeo"],
+  ["signed-in", "Sign out of plugin"],
+  ["signing-in", "Cancel sign-in"]
+] as const)("renders the account action for %s", (session, label) => {
+  const html = renderToStaticMarkup(
+    <App
+      cue={null}
+      session={session}
+      lookup={{ type: "idle" }}
+      send={vi.fn()}
+    />
+  );
+  expect(html).toContain(`>${label}</button>`);
+});
 
 test("loading highlights the selected words and both intervening spaces", () => {
   const html = render({
@@ -60,7 +54,7 @@ test("loading highlights the selected words and both intervening spaces", () => 
   expect(html).toContain('aria-label="Close translation"');
 });
 
-test("each translation has its own save control, progress and saved state", () => {
+test("translation rows are the only save actions, with feedback and a popup-wide lock", () => {
   const lookup = {
     type: "result",
     expression: "How are you",
@@ -73,16 +67,45 @@ test("each translation has its own save control, progress and saved state", () =
       { id: "1", text: "Как поживаете?", save: { state: "saved" } }
     ]
   } as const;
-  expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
-  expect(render(lookup)).toContain('aria-label="Save in demo: Как дела?"');
-  expect(render(lookup)).toContain('aria-label="Demo saved: Как поживаете?"');
-  expect(
-    render({
-      ...lookup,
-      saving: true,
-      candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }]
-    })
-  ).toContain('class="spinner"');
+  const html = render(lookup);
+  expect(html).toContain('class="transcription">haʊ ɑː juː');
+  expect(html).toContain('aria-label="Save translation: Как дела?">Как дела?');
+  expect(html).toContain(
+    'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo">Как поживаете?'
+  );
+  expect(html).not.toContain("Save selected");
+  for (const state of [
+    { saveUnavailable: true },
+    { completedCandidateId: "1" },
+    { saving: true }
+  ] as const) {
+    expect(render({ ...lookup, ...state })).toContain(
+      'class="translation-row" disabled="">Как дела?'
+    );
+  }
+  const empty = render({ ...lookup, candidates: [], saveUnavailable: true });
+  expect(empty).toContain("No translations found.");
+  expect(empty).toContain("Set a destination word-set ID");
+  const completed = render({
+    ...lookup,
+    completedCandidateId: "1",
+    candidates: [
+      {
+        id: "0",
+        text: "Как дела?",
+        save: { state: "rejected", message: "Rejected earlier." }
+      },
+      lookup.candidates[1],
+      { id: "2", text: "Как вы?", save: { state: "saved" } }
+    ]
+  });
+  expect(completed).toContain(
+    'role="status">Saved to LinguaLeo: Как поживаете?'
+  );
+  expect(completed).not.toContain('role="status">Как дела?: Rejected earlier.');
+  expect(render({ ...lookup, saving: true })).toContain(
+    'role="status">Saving translation…'
+  );
   expect(
     render({
       ...lookup,

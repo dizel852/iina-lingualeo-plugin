@@ -153,21 +153,44 @@ button:focus-visible {
   list-style: none;
 }
 
-.translation {
+.translation-row {
+  appearance: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2rem;
   gap: 1rem;
   align-items: center;
+  width: 100%;
   padding: 0.3rem 0.2rem;
-  border-radius: 0.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 1.05rem;
+  text-align: left;
+  overflow-wrap: inherit;
+  cursor: pointer;
+  transition:
+    background-color 150ms,
+    box-shadow 150ms;
 }
 
-.translation:hover {
-  background: rgb(255 255 255 / 5%);
+.translation-row:disabled {
+  cursor: default;
 }
 
-.save-translation,
+.translation-row:enabled:hover {
+  box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 5%);
+}
+
+.translation-row[data-state="saved"] {
+  background-color: #293d30;
+}
+
+.translation-row:focus-visible {
+  outline-offset: -2px;
+}
+
 .close-translation {
   appearance: none;
   display: grid;
@@ -178,11 +201,11 @@ button:focus-visible {
 }
 
 /* IINA checks data-clickable only on the element directly under the pointer. */
-:is(.save-translation, .close-translation) > [aria-hidden] {
+:is(.translation-row, .close-translation) > [aria-hidden] {
   pointer-events: none;
 }
 
-:is(.save-translation, .close-translation) > svg {
+:is(.translation-icon, .close-translation) > svg {
   width: 1rem;
   height: 1rem;
   fill: none;
@@ -208,51 +231,30 @@ button:focus-visible {
   background: rgb(255 255 255 / 10%);
 }
 
-.save-translation {
+.translation-icon {
   box-sizing: border-box;
+  display: grid;
+  place-items: center;
   width: 1.85rem;
   height: 1.85rem;
   border: 1px solid currentColor;
   border-radius: 50%;
-  color: #80d873;
+  color: #93979d;
+  transition: color 150ms;
 }
 
-.save-translation:disabled {
-  cursor: default;
+.translation-row[data-state="saved"] .translation-icon {
+  color: #81c784;
 }
 
-.save-translation:enabled:hover {
-  background: rgb(128 216 115 / 15%);
-}
-
-.save-translation:disabled:not([data-state]) {
-  opacity: 0.55;
-}
-
-.save-translation[data-state="unknown"],
-.save-translation[data-state="rejected"] {
+.translation-row[data-state="unknown"] .translation-icon {
   color: #ffc48a;
 }
 
-.spinner {
-  display: block;
-  width: 0.65rem;
-  height: 0.65rem;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: spin 0.65s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .spinner {
-    animation: none;
+  .translation-row,
+  .translation-icon {
+    transition: none;
   }
 }
 
@@ -266,13 +268,4 @@ button:focus-visible {
 
 .save-feedback:where(:not(:empty)) {
   padding-top: 0.2rem;
-}
-
-.screen-reader {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }

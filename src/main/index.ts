@@ -4,23 +4,21 @@ import {
   overlayInput,
   overlayOutput
 } from "../shared/bridge";
-import { createDemoSession } from "./demo-session";
 import { createIinaTransport } from "./iina-transport";
-import { createLiveSession } from "./live-session";
+import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
-const demo = createDemoSession();
 const transport = createIinaTransport(iina.http, {
   allowSave: true,
   report: (operation, status) =>
     iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
 });
-const liveClient = createLinguaLeoClient(transport);
+const client = createLinguaLeoClient(transport);
 const loginPrompt = createLoginPrompt(iina.standaloneWindow);
-const live = createLiveSession(liveClient, loginPrompt);
+const session = createLinguaLeoSession(client, loginPrompt);
 
 let enabled = false;
 let windowOpen = false;
@@ -65,10 +63,20 @@ function stopOverlay() {
   iina.console.log("LinguaLeo overlay stopped after an unexpected error.");
 }
 
+function withOverlayFallback<Args extends unknown[]>(
+  handle: (...args: Args) => void
+) {
+  return function handleWithOverlayFallback(...args: Args) {
+    try {
+      handle(...args);
+    } catch {
+      controller.overlayFailed();
+    }
+  };
+}
+
 function readPreference() {
   enabled = preferences.get("enabled") === true;
-  const liveLookup = preferences.get("liveLookup") === true;
-  controller.setClient(liveLookup ? live : demo, liveLookup ? "live" : "demo");
   toggle.selected = enabled;
   if (!enabled) controller.setEnabled(false);
   controller.setPauseOnHover(preferences.get("pauseOnHover") === true);
@@ -160,26 +168,35 @@ const controller = createOverlayController({
   },
   pauseOnLookup: () => preferences.get("pauseOnLookup") !== false,
   wordSetId: () => preferences.get("wordSetId"),
-  client: demo
+  client: session
 });
 
-const toggle = menu.item("Show LinguaLeo overlay", toggleOverlay);
+const toggle = menu.item(
+  "Show LinguaLeo overlay",
+  withOverlayFallback(toggleOverlay)
+);
 menu.addItem(toggle);
 
 let consumedPrimaryToggle = false;
 input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
 
-event.on("iina.window-loaded", handleWindowLoaded);
-event.on("iina.window-main.changed", handleWindowMainChanged);
-event.on("iina.plugin-overlay-loaded", handleOverlayLoaded);
-event.on("iina.file-loaded", handleFileLoaded);
-event.on("iina.file-started", endMedia);
-event.on("mpv.end-file", endMedia);
+event.on("iina.window-loaded", withOverlayFallback(handleWindowLoaded));
+event.on(
+  "iina.window-main.changed",
+  withOverlayFallback(handleWindowMainChanged)
+);
+event.on(
+  "iina.plugin-overlay-loaded",
+  withOverlayFallback(handleOverlayLoaded)
+);
+event.on("iina.file-loaded", withOverlayFallback(handleFileLoaded));
+event.on("iina.file-started", withOverlayFallback(endMedia));
+event.on("mpv.end-file", withOverlayFallback(endMedia));
 event.on("mpv.pause.changed", controller.pauseChanged);
 event.on("mpv.sub-visibility.changed", controller.poll);
 event.on("mpv.sid.changed", controller.poll);
-event.on("mpv.seek", handleSeekStarted);
-event.on("mpv.playback-restart", handleSeekFinished);
+event.on("mpv.seek", withOverlayFallback(handleSeekStarted));
+event.on("mpv.playback-restart", withOverlayFallback(handleSeekFinished));
 event.on("iina.window-will-close", handleWindowClosing);
 
 if (core.window.loaded) {

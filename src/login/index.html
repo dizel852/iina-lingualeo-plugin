@@ -21,12 +21,12 @@
           <label for="password">Password</label>
           <input id="password" type="password" required maxlength="1024" autocomplete="off">
         </div>
+        <p id="privacy-note" class="privacy-note">When you select Sign in, the plugin sends your credentials through IINA over HTTPS. IINA follows redirects and may keep cookies after you sign out of the plugin.</p>
         <div class="actions">
           <button id="cancel" type="button">Cancel</button>
-          <button id="submit" class="primary" type="submit" disabled>Sign in</button>
+          <button id="submit" class="primary" type="submit" aria-describedby="privacy-note" disabled>Sign in</button>
         </div>
       </form>
-      <p class="privacy-note">The plugin signs in through IINA over HTTPS. IINA follows redirects and may keep cookies after you sign out of the plugin.</p>
     </main>
   </body>
 </html>

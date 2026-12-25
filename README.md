@@ -1,6 +1,6 @@
 # IINA LinguaLeo
 
-IINA LinguaLeo is an unofficial macOS plugin that translates English words and phrases from subtitles into Russian. You can save a chosen translation to your LinguaLeo vocabulary. This [MIT-licensed](LICENSE) preview is available from source only.
+IINA LinguaLeo is an unofficial macOS plugin that translates English words and phrases from subtitles into Russian. You can save selected translations to your LinguaLeo vocabulary. This [MIT-licensed](LICENSE) preview is available from source only.
 
 ## Install from source
 
@@ -19,16 +19,15 @@ bun run pack
 
 ## Look up and save translations
 
-1. Open **IINA Settings → Plugins → IINA LinguaLeo → Preferences** and turn on **Enable live LinguaLeo access**. It’s off by default.
-2. Play a video with an English primary text subtitle track. In the player, choose **Plugin → Show LinguaLeo overlay**.
-3. Click **Sign in to LinguaLeo** and enter your credentials in the separate sign-in window. Use your own account and only a sign-in flow LinguaLeo permits.
-4. Click a word or drag across words to look up a phrase. To save a translation, click its plus button after configuring a destination below.
+1. Play a video with an English primary text subtitle track. In the player, choose **Plugin → Show LinguaLeo overlay**.
+2. Click **Sign in to LinguaLeo** to open the separate sign-in window. Review the warning that IINA follows redirects and may retain cookies after plugin sign-out. The plugin starts signed out and makes no LinguaLeo requests until you submit the form. Use your own account and only a sign-in flow LinguaLeo permits.
+3. After signing in, click a word or drag across words to look up a phrase. Click one translation row to add the word or phrase with that translation to your LinguaLeo vocabulary. The popup stays open and marks the translation when the save is confirmed.
 
 Bitmap subtitles aren’t interactive. IINA still controls the secondary subtitle track.
 
 ## Recommended settings
 
-- **Start with lookup only.** Leave **Live destination word-set ID** unset. To enable saving, enter a verified ID for one of your LinguaLeo word sets. The plugin doesn’t provide a set picker. Once configured, the plus button saves immediately without a confirmation dialog. If a save’s outcome is unclear, check your vocabulary in LinguaLeo before retrying.
+- **Start with lookup only.** In **IINA Settings → Plugins → IINA LinguaLeo → Preferences**, leave the destination word-set ID unset or set it to `0`. To enable saving, enter a verified ID for one of your LinguaLeo word sets. The plugin doesn’t provide a set picker. If a save is rejected, you can try again or choose another translation. After a confirmed or unconfirmed save, the popup won’t accept another choice. If the outcome is unclear, check your vocabulary in LinguaLeo; the plugin won’t retry automatically.
 - **Leave native subtitle replacement off** unless you need it. If you enable it, turn off **Plugin → Show LinguaLeo overlay** before disabling, uninstalling, or updating the plugin. Otherwise, IINA may leave the primary subtitles hidden.
 - **Use Sign out of plugin** when you’re done. It clears the plugin’s session, but IINA may retain native cookies. See the [sign-in and network limitations](docs/native-http-security.md#evidence-and-residual-risks).
 

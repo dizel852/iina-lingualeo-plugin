@@ -1,9 +1,9 @@
-import type { SubtitleCue } from "../domain/subtitle";
+import { maxCueLength, type SubtitleCue } from "../domain/subtitle";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
 
-export type LookupMode = "demo" | "live";
+export type SessionState = "signed-out" | "signing-in" | "signed-in";
 
 export type OverlayMessage =
   | {
@@ -29,6 +29,10 @@ export type CandidateSave =
   | { state: "saving" | "saved" }
   | { state: "rejected" | "unknown"; message: string };
 
+export function canSaveCandidate(save: CandidateSave | undefined) {
+  return !save || save.state === "rejected";
+}
+
 export type LookupView =
   | { type: "idle" }
   | { type: "loading"; expression: string; selection: CueRange }
@@ -47,6 +51,7 @@ export type LookupView =
       selection: CueRange;
       saveUnavailable?: true;
       saving?: true;
+      completedCandidateId?: string;
       candidates: readonly { id: string; text: string; save?: CandidateSave }[];
     };
 
@@ -54,11 +59,7 @@ export type MainMessage =
   | { type: "hello" }
   | { type: "cue"; cue: SubtitleCue | null }
   | { type: "presentation"; replacePrimary: boolean }
-  | {
-      type: "session";
-      mode: LookupMode;
-      state: "signed-out" | "signing-in" | "signed-in";
-    }
+  | { type: "session"; state: SessionState }
   | { type: "lookup"; state: LookupView };
 
 export interface WebViewBridge {
@@ -85,7 +86,7 @@ function isCueRange(value: unknown): value is CueRange {
     Number.isInteger(end) &&
     start >= 0 &&
     end > start &&
-    end <= 8192
+    end <= maxCueLength
   );
 }
 
@@ -167,6 +168,8 @@ function isLookup(value: unknown): value is LookupView {
     isCueRange(value.selection) &&
     (value.saveUnavailable === undefined || value.saveUnavailable === true) &&
     (value.saving === undefined || value.saving === true) &&
+    (value.completedCandidateId === undefined ||
+      typeof value.completedCandidateId === "string") &&
     (value.transcription === undefined ||
       typeof value.transcription === "string") &&
     Array.isArray(value.candidates) &&
@@ -192,12 +195,11 @@ function parseMainMessage(value: unknown): MainMessage | undefined {
     return { type: "cue", cue: value.cue };
   if (
     value.type === "session" &&
-    (value.mode === "demo" || value.mode === "live") &&
     (value.state === "signed-out" ||
       value.state === "signing-in" ||
       value.state === "signed-in")
   )
-    return { type: "session", mode: value.mode, state: value.state };
+    return { type: "session", state: value.state };
   if (value.type === "lookup" && isLookup(value.state))
     return { type: "lookup", state: value.state };
 }

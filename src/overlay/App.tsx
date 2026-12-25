@@ -8,24 +8,25 @@ import {
   useRef,
   useState
 } from "react";
-import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
-import type {
-  CandidateSave,
-  CueRange,
-  LookupMode,
-  LookupView,
-  MainMessage,
-  OverlayMessage
+import {
+  type SubtitleCue,
+  subtitleWords,
+  trimmedCueBounds
+} from "../domain/subtitle";
+import {
+  canSaveCandidate,
+  type CandidateSave,
+  type CueRange,
+  type LookupView,
+  type OverlayMessage,
+  type SessionState
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
-
-type SessionState = Extract<MainMessage, { type: "session" }>["state"];
 
 interface AppProps {
   cue: SubtitleCue | null;
   replacePrimary?: boolean;
   session: SessionState;
-  mode?: LookupMode;
   lookup: LookupView;
   send(message: OverlayMessage): void;
 }
@@ -81,11 +82,7 @@ function SubtitleWords({
     const last = Math.max(from, to);
 
     if (first === 0 && last === words.length - 1 && first !== last)
-      return {
-        cueId: cue.id,
-        start: cue.text.length - cue.text.trimStart().length,
-        end: cue.text.trimEnd().length
-      };
+      return { cueId: cue.id, ...trimmedCueBounds(cue.text) };
     const start = words[first]?.start;
     const end = words[last]?.end;
 
@@ -195,24 +192,7 @@ function SubtitleWords({
   );
 }
 
-function saveLabel(status: CandidateSave["state"] | undefined, demo: boolean) {
-  switch (status) {
-    case "saved":
-      return demo ? "Demo saved" : "Saved to LinguaLeo";
-    case "saving":
-      return "Saving";
-    case "unknown":
-      return "Unconfirmed save";
-    case "rejected":
-      return "Retry saving";
-    default:
-      return demo ? "Save in demo" : "Save to LinguaLeo";
-  }
-}
-
-function SaveIcon({ status }: { status: CandidateSave["state"] | undefined }) {
-  if (status === "saving")
-    return <span className="spinner" aria-hidden="true" />;
+function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
   const path =
     status === "saved"
       ? "m4 8 3 3 5-6"
@@ -220,85 +200,104 @@ function SaveIcon({ status }: { status: CandidateSave["state"] | undefined }) {
         ? "M8 4v5m0 3h.01"
         : "M3 8h10M8 3v10";
   return (
-    <svg viewBox="0 0 16 16" aria-hidden="true">
-      <path d={path} />
-    </svg>
+    <span className="translation-icon" aria-hidden="true">
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={path} />
+      </svg>
+    </span>
   );
 }
 
 function TranslationList({
   lookup,
-  demo,
   signedIn,
   send
 }: {
   lookup: Extract<LookupView, { type: "result" }>;
-  demo: boolean;
   signedIn: boolean;
   send: AppProps["send"];
 }) {
   const submitted = useRef<LookupView>(undefined);
 
-  if (!lookup.candidates.length)
-    return (
-      <p role="status">
-        {demo
-          ? "No demo translations. Try selecting ‘how are you’."
-          : "No translations found."}
-      </p>
+  function saveFeedback() {
+    if (lookup.saveUnavailable)
+      return "Set a destination word-set ID in plugin Preferences to save.";
+    if (lookup.saving) return "Saving translation…";
+    const completed = lookup.candidates.find(
+      ({ id }) => id === lookup.completedCandidateId
     );
 
-  const error = lookup.candidates.find(
-    ({ save }) => save?.state === "rejected" || save?.state === "unknown"
-  );
-  const feedback =
-    error?.save && "message" in error.save
-      ? `${error.text}: ${error.save.message}`
-      : lookup.saveUnavailable
-        ? "Set a destination word-set ID in plugin Preferences to save."
-        : lookup.saving
-          ? "Saving translation…"
-          : "";
-  const saveDisabled = !signedIn || lookup.saveUnavailable || lookup.saving;
+    if (completed?.save?.state === "saved")
+      return `Saved to LinguaLeo: ${completed.text}`;
+    if (completed?.save?.state === "unknown")
+      return `${completed.text}: ${completed.save.message}`;
+    const errors = new Set(
+      lookup.candidates.flatMap(({ text, save }) =>
+        save && "message" in save ? [`${text}: ${save.message}`] : []
+      )
+    );
+    return [...errors].join(" ");
+  }
 
-  function submit(candidateId: string) {
+  const feedback = saveFeedback();
+  const saveDisabled =
+    !signedIn ||
+    !!lookup.saveUnavailable ||
+    !!lookup.saving ||
+    !!lookup.completedCandidateId;
+
+  function saveTranslation(candidateId: string) {
     if (submitted.current === lookup) return;
     submitted.current = lookup;
     send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
   }
 
+  function renderTranslation({
+    id,
+    text,
+    save
+  }: (typeof lookup.candidates)[number]) {
+    const status = save?.state;
+    const saved = status === "saved";
+    const disabled = saveDisabled || !canSaveCandidate(save);
+    const title = save && "message" in save ? save.message : undefined;
+    const label = saved
+      ? `${text} — Saved to LinguaLeo`
+      : disabled
+        ? undefined
+        : `Save translation: ${text}`;
+
+    return (
+      <li key={id}>
+        <button
+          type="button"
+          data-clickable
+          className="translation-row"
+          data-state={status}
+          disabled={disabled}
+          aria-label={label}
+          title={title}
+          onClick={() => saveTranslation(id)}
+        >
+          {text}
+          {(!disabled || saved || status === "unknown") && (
+            <TranslationIcon status={status} />
+          )}
+        </button>
+      </li>
+    );
+  }
+
   return (
     <div className="translation-results">
-      <ul className="translations">
-        {lookup.candidates.map(({ id, text, save }) => {
-          const status = save?.state;
-          const label = `${saveLabel(status, demo)}: ${text}`;
-          return (
-            <li className="translation" key={id}>
-              <span>{text}</span>
-              <button
-                type="button"
-                data-clickable
-                className="save-translation"
-                data-state={status}
-                aria-label={label}
-                title={save && "message" in save ? save.message : label}
-                disabled={
-                  saveDisabled || status === "saved" || status === "unknown"
-                }
-                onClick={() => submit(id)}
-              >
-                <SaveIcon status={status} />
-              </button>
-              {status === "saved" && (
-                <span className="screen-reader" role="status">
-                  {label}
-                </span>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+      {lookup.candidates.length ? (
+        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
+        <ul className="translations" role="list">
+          {lookup.candidates.map(renderTranslation)}
+        </ul>
+      ) : (
+        <p role="status">No translations found.</p>
+      )}
       <p className="save-feedback" role="status">
         {feedback}
       </p>
@@ -306,34 +305,22 @@ function TranslationList({
   );
 }
 
-function AccountControl({
-  demo,
-  session,
-  send
-}: Pick<AppProps, "session" | "send"> & { demo: boolean }) {
+function AccountControl({ session, send }: Pick<AppProps, "session" | "send">) {
   return (
     <div className="account">
       <button
         type="button"
         data-clickable
-        title={
-          demo
-            ? "Offline demo. No account is accessed or modified."
-            : "Plugin sign-out does not clear IINA’s native cookies."
-        }
+        title="Plugin sign-out does not clear IINA’s native cookies."
         onClick={() =>
           send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
         }
       >
         {session === "signed-in"
-          ? demo
-            ? "Sign out of demo"
-            : "Sign out of plugin"
+          ? "Sign out of plugin"
           : session === "signing-in"
             ? "Cancel sign-in"
-            : demo
-              ? "Sign in to demo"
-              : "Sign in to LinguaLeo"}
+            : "Sign in to LinguaLeo"}
       </button>
     </div>
   );
@@ -392,11 +379,9 @@ export function App({
   cue,
   replacePrimary = false,
   session,
-  mode = "demo",
   lookup,
   send
 }: AppProps) {
-  const demo = mode === "demo";
   const popupOpen = lookup.type !== "idle";
   const selection =
     popupOpen && lookup.selection?.cueId === cue?.id
@@ -493,7 +478,7 @@ export function App({
         if (event.pointerType === "mouse") endHover();
       }}
     >
-      <AccountControl demo={demo} session={session} send={send} />
+      <AccountControl session={session} send={send} />
       {cue && (
         <SubtitleWords
           key={cue.id}
@@ -536,8 +521,8 @@ export function App({
             {lookup.type === "error" && <p role="status">{lookup.message}</p>}
             {lookup.type === "result" && (
               <TranslationList
+                key={lookup.lookupId}
                 lookup={lookup}
-                demo={demo}
                 signedIn={session === "signed-in"}
                 send={send}
               />
