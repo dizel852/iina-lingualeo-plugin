@@ -25,3 +25,17 @@ Unofficial macOS IINA/mpv plugin for looking up words and phrases in English sub
 - Keep Vitest offline with synthetic fixtures and mocked IINA/HTTP. For player behavior, use the stock-IINA demo checklist in [integration notes](docs/integration-notes.md#manual-gate--verify-the-uiux-update-on-stock-iina).
 
 See [README](README.md) for linking and packaging, [API contracts](docs/api-contracts.md) before changing provider behavior, and [native HTTP security](docs/native-http-security.md) for redirect, cookie and sign-out limits.
+
+## Agent skills
+
+### Issue tracker
+
+Use GitHub Issues for specs and tickets. See [issue tracker](docs/agents/issue-tracker.md).
+
+### Triage labels
+
+Use the five default labels. See [triage labels](docs/agents/triage-labels.md).
+
+### Domain docs
+
+This repo uses a single domain context. See [domain docs](docs/agents/domain.md).
