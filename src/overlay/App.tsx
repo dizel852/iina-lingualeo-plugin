@@ -192,18 +192,13 @@ function SubtitleWords({
   );
 }
 
-function TranslationIcon({
-  status,
-  selected
-}: {
-  status: CandidateSave["state"] | undefined;
-  selected: boolean;
-}) {
-  const path = selected
-    ? "m4 8 3 3 5-6"
-    : status === "unknown"
-      ? "M8 4v5m0 3h.01"
-      : "M3 8h10M8 3v10";
+function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
+  const path =
+    status === "saved"
+      ? "m4 8 3 3 5-6"
+      : status === "unknown"
+        ? "M8 4v5m0 3h.01"
+        : "M3 8h10M8 3v10";
   return (
     <span className="translation-icon" aria-hidden="true">
       <svg viewBox="0 0 16 16" aria-hidden="true">
@@ -223,48 +218,38 @@ function TranslationList({
   send: AppProps["send"];
 }) {
   const submitted = useRef<LookupView>(undefined);
-  const [draft, setDraft] = useState(() => new Set<string>());
 
-  if (!lookup.candidates.length)
-    return <p role="status">No translations found.</p>;
+  function saveFeedback() {
+    if (lookup.saveUnavailable)
+      return "Set a destination word-set ID in plugin Preferences to save.";
+    if (lookup.saving) return "Saving translation…";
+    const completed = lookup.candidates.find(
+      ({ id }) => id === lookup.completedCandidateId
+    );
 
-  const errors = new Set(
-    lookup.candidates.flatMap(({ text, save }) =>
-      save && "message" in save ? [`${text}: ${save.message}`] : []
-    )
-  );
-  const feedback = lookup.saving
-    ? "Saving translations…"
-    : [...errors].join(" ") ||
-      (lookup.saveUnavailable
-        ? "Set a destination word-set ID in plugin Preferences to save."
-        : "");
-  const pending = lookup.candidates.filter(
-    ({ text, save }) => draft.has(text) && canSaveCandidate(save)
-  );
-  const submitDisabled =
+    if (completed?.save?.state === "saved")
+      return `Saved to LinguaLeo: ${completed.text}`;
+    if (completed?.save?.state === "unknown")
+      return `${completed.text}: ${completed.save.message}`;
+    const errors = new Set(
+      lookup.candidates.flatMap(({ text, save }) =>
+        save && "message" in save ? [`${text}: ${save.message}`] : []
+      )
+    );
+    return [...errors].join(" ");
+  }
+
+  const feedback = saveFeedback();
+  const saveDisabled =
     !signedIn ||
     !!lookup.saveUnavailable ||
     !!lookup.saving ||
-    pending.length === 0;
+    !!lookup.completedCandidateId;
 
-  function toggle(text: string) {
+  function saveTranslation(candidateId: string) {
     if (submitted.current === lookup) return;
-    setDraft((previous) => {
-      const next = new Set(previous);
-      if (!next.delete(text)) next.add(text);
-      return next;
-    });
-  }
-
-  function submit() {
-    if (submitDisabled || submitted.current === lookup) return;
     submitted.current = lookup;
-    send({
-      type: "save-translations",
-      lookupId: lookup.lookupId,
-      candidateIds: pending.map(({ id }) => id)
-    });
+    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
   }
 
   function renderTranslation({
@@ -274,11 +259,13 @@ function TranslationList({
   }: (typeof lookup.candidates)[number]) {
     const status = save?.state;
     const saved = status === "saved";
-    const uncertain = status === "unknown";
-    const selected = saved || (!uncertain && draft.has(text));
-    const savedLabel = "Saved to LinguaLeo";
-    const title =
-      save && "message" in save ? save.message : saved ? savedLabel : undefined;
+    const disabled = saveDisabled || !canSaveCandidate(save);
+    const title = save && "message" in save ? save.message : undefined;
+    const label = saved
+      ? `${text} — Saved to LinguaLeo`
+      : disabled
+        ? undefined
+        : `Save translation: ${text}`;
 
     return (
       <li key={id}>
@@ -287,38 +274,30 @@ function TranslationList({
           data-clickable
           className="translation-row"
           data-state={status}
-          aria-pressed={selected}
-          disabled={!!lookup.saving || !canSaveCandidate(save)}
+          disabled={disabled}
+          aria-label={label}
           title={title}
-          onClick={() => toggle(text)}
+          onClick={() => saveTranslation(id)}
         >
           {text}
-          <TranslationIcon status={status} selected={selected} />
+          {(!disabled || saved || status === "unknown") && (
+            <TranslationIcon status={status} />
+          )}
         </button>
-        {saved && (
-          <span className="screen-reader" role="status">
-            {savedLabel}: {text}
-          </span>
-        )}
       </li>
     );
   }
 
   return (
     <div className="translation-results">
-      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none. */}
-      <ul className="translations" role="list">
-        {lookup.candidates.map(renderTranslation)}
-      </ul>
-      <button
-        type="button"
-        data-clickable
-        className="save-selected"
-        aria-disabled={submitDisabled}
-        onClick={submit}
-      >
-        Save selected
-      </button>
+      {lookup.candidates.length ? (
+        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
+        <ul className="translations" role="list">
+          {lookup.candidates.map(renderTranslation)}
+        </ul>
+      ) : (
+        <p role="status">No translations found.</p>
+      )}
       <p className="save-feedback" role="status">
         {feedback}
       </p>
