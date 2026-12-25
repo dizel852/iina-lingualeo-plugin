@@ -17,7 +17,7 @@ export type OverlayMessage =
   | { type: "rendered"; cueId: string }
   | { type: "hover"; inside: boolean }
   | ({ type: "select-expression" } & CueRange)
-  | { type: "save-translation"; lookupId: number; candidateId: string };
+  | { type: "save-translations"; lookupId: number; candidateIds: string[] };
 
 export interface CueRange {
   cueId: string;
@@ -28,6 +28,10 @@ export interface CueRange {
 export type CandidateSave =
   | { state: "saving" | "saved" }
   | { state: "rejected" | "unknown"; message: string };
+
+export function canSaveCandidate(save: CandidateSave | undefined) {
+  return !save || save.state === "rejected";
+}
 
 export type LookupView =
   | { type: "idle" }
@@ -89,11 +93,19 @@ function isCueRange(value: unknown): value is CueRange {
   );
 }
 
+function isCandidateIds(value: unknown): value is string[] {
+  if (!Array.isArray(value) || value.length === 0) return false;
+  for (const id of value) {
+    if (typeof id !== "string" || !/^[0-9]{1,16}$/.test(id)) return false;
+  }
+  return true;
+}
+
 export function parseOverlayMessage(
   value: unknown
 ): OverlayMessage | undefined {
   if (!record(value)) return;
-  const { type, cueId, lookupId, candidateId } = value;
+  const { type, cueId, lookupId, candidateIds } = value;
   const fields = Object.keys(value).length;
 
   if (
@@ -107,14 +119,13 @@ export function parseOverlayMessage(
     return { type };
   if (
     fields === 3 &&
-    type === "save-translation" &&
+    type === "save-translations" &&
     typeof lookupId === "number" &&
     Number.isSafeInteger(lookupId) &&
     lookupId > 0 &&
-    typeof candidateId === "string" &&
-    /^[0-9]{1,16}$/.test(candidateId)
+    isCandidateIds(candidateIds)
   )
-    return { type, lookupId, candidateId };
+    return { type, lookupId, candidateIds };
   if (fields === 2 && type === "hover" && typeof value.inside === "boolean")
     return { type, inside: value.inside };
   if (fields === 2 && type === "rendered" && isCueId(cueId))
