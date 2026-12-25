@@ -5,7 +5,8 @@ import { createOverlayController } from "../../src/main/overlay-controller";
 import {
   decodeMainMessage,
   encodeMainMessage,
-  type MainMessage
+  type MainMessage,
+  parseOverlayMessage
 } from "../../src/shared/bridge";
 
 function actualCue(messages: [MainMessage][]) {
@@ -107,6 +108,67 @@ test("the Swift-to-WebView envelope carries only safe template-literal character
       encoded: encodeURIComponent('{"type":"cue","cue":{"id":"1","text":42}}')
     })
   ).toBeUndefined();
+});
+
+test("the bridge accepts an end offset of 8192 but rejects 8193", () => {
+  const message = {
+    type: "select-expression",
+    cueId: "1",
+    start: 8190,
+    end: 8192
+  };
+
+  expect(parseOverlayMessage(message)).toEqual(message);
+  expect(parseOverlayMessage({ ...message, end: 8193 })).toBeUndefined();
+});
+
+test.each([
+  [-1, 1],
+  [0, 1.5],
+  [2, 1],
+  [1, 1],
+  [0, "1"]
+])("the bridge rejects malformed offsets (%s, %s)", (start, end) => {
+  expect(
+    parseOverlayMessage({ type: "select-expression", cueId: "1", start, end })
+  ).toBeUndefined();
+});
+
+test("a cue is interactive at 8192 UTF-16 code units but not at 8193", async () => {
+  const { controller, send, session, lookup, useCue } = setup();
+  const text = `${" ".repeat(8190)}𐐀`;
+  useCue(text);
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  expect(cue?.text).toBe(text);
+  await controller.receive(select(cue, 8190, 8192));
+  expect(lookup).toHaveBeenCalledExactlyOnceWith("𐐀");
+
+  useCue(`${text}!`);
+  controller.poll();
+  expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
+});
+
+test("only a valid range on the current cue can look up a word without its punctuation", async () => {
+  const { controller, send, session, lookup, useCue } = setup();
+  useCue("“𐐀!”");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  const beyondCue = select(cue, 1, 6);
+  expect(parseOverlayMessage(beyondCue)).toEqual(beyondCue);
+  await controller.receive(beyondCue);
+  await controller.receive(select(cue, 1, 2.5));
+  await controller.receive(select(cue, 1, 2));
+  expect(lookup).not.toHaveBeenCalled();
+
+  await controller.receive(select(cue, 1, 3));
+  expect(lookup).toHaveBeenCalledExactlyOnceWith("𐐀");
 });
 
 test("only a ready, enabled player emits changed primary cues; stale and arbitrary input cannot trigger lookup", async () => {

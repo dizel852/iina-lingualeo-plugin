@@ -1,4 +1,5 @@
 import {
+  maxCueLength,
   maxLookupLength,
   type SubtitleCue,
   selectExpression,
@@ -87,7 +88,7 @@ function sameSample(
 }
 
 function hasSubtitleWords(text: string) {
-  return text.length <= 8192 && subtitleWords(text).length > 0;
+  return text.length <= maxCueLength && subtitleWords(text).length > 0;
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
