@@ -20,7 +20,7 @@ async function collectEntry(
   io: ProbeIO,
   expression: string,
   translation: string,
-  imageUrl?: string,
+  imageUrl?: string
 ): Promise<VocabularyEntry> {
   const set = (await io.ask("Destination word-set ID (required): ")).trim();
   const wordSetId = /^[0-9]+$/.test(set) ? Number(set) : Number.NaN;
@@ -34,7 +34,7 @@ function printLookup(io: ProbeIO, result: LookupResult) {
   if (!result.candidates.length) io.print("No selectable translations.");
   for (const row of result.candidates) {
     io.print(
-      `${Number(row.id) + 1}. ${display(row.text)}${row.context ? ` — ${display(row.context)}` : ""}`,
+      `${Number(row.id) + 1}. ${display(row.text)}${row.context ? ` — ${display(row.context)}` : ""}`
     );
   }
 }
@@ -58,7 +58,7 @@ async function lookup(client: Client, io: ProbeIO, session: boolean) {
   const result = await client.lookup(
     expression,
     pair,
-    session ? "session" : "anonymous",
+    session ? "session" : "anonymous"
   );
   printLookup(io, result);
   if (session) return { expression, result };
@@ -76,7 +76,7 @@ async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
     await io.ask("Choose a displayed translation number: ")
   ).trim();
   const candidate = latest.result.candidates.find(
-    ({ id }) => String(Number(id) + 1) === number,
+    ({ id }) => String(Number(id) + 1) === number
   );
   if (!candidate) {
     io.print("Choose a translation from the current lookup.");
@@ -86,12 +86,12 @@ async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
     io,
     latest.expression,
     candidate.text,
-    candidate.imageUrl,
+    candidate.imageUrl
   );
   printPreview(io, entry);
   if (
     (await io.ask(
-      "Type ADD ONCE to approve this exact write; anything else cancels: ",
+      "Type ADD ONCE to approve this exact write; anything else cancels: "
     )) !== "ADD ONCE"
   ) {
     io.print("No write sent.");
@@ -101,7 +101,7 @@ async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
   switch (result.state) {
     case "confirmed":
       io.print(
-        "Server confirmed the operation. Verify the expression, translation and set in your official dictionary.",
+        "Server confirmed the operation. Verify the expression, translation and set in your official dictionary."
       );
       break;
     case "rejected":
@@ -109,7 +109,7 @@ async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
       break;
     case "unknown":
       io.print(
-        `Save outcome unknown: ${result.reason}. Verify your official dictionary before considering a retry.`,
+        `Save outcome unknown: ${result.reason}. Verify your official dictionary before considering a retry.`
       );
       break;
   }
@@ -119,7 +119,7 @@ async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
 function reportProbeError(io: ProbeIO, error: unknown) {
   if (!(error instanceof ApiError)) throw error;
   io.print(
-    `Probe error: ${error.code}${error.status ? ` (HTTP ${error.status})` : ""}.`,
+    `Probe error: ${error.code}${error.status ? ` (HTTP ${error.status})` : ""}.`
   );
   if (error.code === "rate-limited")
     io.print("Stop and respect the provider’s rate limit before trying again.");
@@ -129,7 +129,7 @@ function reportProbeError(io: ProbeIO, error: unknown) {
 export async function runProbe(
   client: Client,
   io: ProbeIO,
-  live: boolean,
+  live: boolean
 ): Promise<void> {
   let latest: LatestLookup | undefined;
   async function handleCommand(command: string) {
@@ -140,7 +140,7 @@ export async function runProbe(
         if (!email) break;
         await client.authenticate(email, await io.ask("Password: ", true));
         io.print(
-          "Signed in locally. The lookup session still needs verification.",
+          "Signed in locally. The lookup session still needs verification."
         );
         break;
       }
@@ -170,7 +170,7 @@ export async function runProbe(
   io.print(
     live
       ? "Live probe: use only your own account and provider-permitted access."
-      : "Offline preview: network disabled.",
+      : "Offline preview: network disabled."
   );
   const prompt = live
     ? "login | lookup | anonymous | preview | save | sign-out | quit > "
