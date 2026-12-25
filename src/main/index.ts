@@ -58,6 +58,7 @@ function sync() {
   }
   const show = enabled && windowOpen && surface === "loaded";
   const interact = show && controller.isReady();
+
   if (interact !== clickable) {
     clickable = interact;
     overlay.setClickable(clickable);

@@ -50,6 +50,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
 
   function requireSession() {
     const session = current();
+
     if (!session) throw new ApiError("sign-in-required");
     return session;
   }
@@ -72,6 +73,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       Accept: "application/json",
       "Content-Type": "application/json"
     };
+
     if (session) headers.Cookie = session.cookie;
     let response: Awaited<ReturnType<Transport>>;
     try {
@@ -114,6 +116,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         ? Math.max(serverTime - time, 0)
         : 0;
       const deadline = expiresAt * 1000 - skew;
+
       if (revision !== attempt || deadline <= time)
         throw new ApiError("sign-in-required");
       auth = {
@@ -142,6 +145,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         lookupPayload(expression, pair),
         session
       );
+
       if (session && current() !== session)
         throw new ApiError("sign-in-required");
       return parseLookup(body);

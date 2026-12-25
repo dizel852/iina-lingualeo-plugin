@@ -35,10 +35,12 @@ export function createIinaTransport(
 ): Transport {
   return async (request) => {
     const operation = allowedOperation(request.url, allowSave);
+
     if (request.method !== "POST" || !operation) {
       throw new ApiError("transport-unavailable");
     }
     const data: unknown = JSON.parse(request.body);
+
     if (!isObject(data)) throw new ApiError("invalid-request");
     // IINA serializes this object as JSON; its native redirects and cookie store are outside plugin control.
     const options = { params: {}, headers: { ...request.headers }, data };

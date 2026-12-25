@@ -76,6 +76,7 @@ export function parseOverlayMessage(
   if (!record(value)) return;
   const { type, cueId, lookupId, candidateId } = value;
   const fields = Object.keys(value).length;
+
   if (
     fields === 1 &&
     (type === "ready" ||

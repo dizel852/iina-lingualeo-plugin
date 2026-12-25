@@ -34,10 +34,12 @@ export function selectExpression(
 ): Selection | undefined {
   if (end <= start || end - start > maxLookupLength) return;
   const words = subtitleWords(cue.text);
+
   if (!words.length) return;
   const wholeCue =
     start === cue.text.length - cue.text.trimStart().length &&
     end === cue.text.trimEnd().length;
+
   if (
     !wholeCue &&
     (!words.some((word) => word.start === start) ||

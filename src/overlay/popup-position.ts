@@ -26,6 +26,7 @@ export function positionPopup(anchor: Bounds, viewport: Viewport, size: Size) {
       viewport.width - margin - size.width
     )
   );
+
   if (above >= size.height)
     return { left: centered, top: aboveEnd - size.height, maxHeight: above };
   if (below >= size.height)
@@ -37,6 +38,7 @@ export function positionPopup(anchor: Bounds, viewport: Viewport, size: Size) {
   const hasSide = side >= margin;
   const sideHeight = hasSide ? floor - ceiling : 0;
   const available = Math.max(above, below, sideHeight);
+
   if (available < 84) {
     // In very short windows prioritize usable controls over the estimated subtitle bands.
     if (ceiling > margin || floor < viewport.height - margin)

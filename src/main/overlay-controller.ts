@@ -166,6 +166,7 @@ export function createOverlayController({
     const nextTrack = current?.track ?? null;
     const nextText = sample?.text ?? "";
     const changedTrack = track !== nextTrack;
+
     if (!changedTrack && sameSample(lastSample, sample)) return;
     lastSample = sample;
     if (changedTrack) playback.invalidateLookupPause();
@@ -229,6 +230,7 @@ export function createOverlayController({
     if (!cue || cue.id !== requestedId) return;
     const range = { cueId: requestedId, start, end };
     const selection = selectExpression(cue, start, end);
+
     if (!selection) {
       if (end <= cue.text.length && end - start > maxLookupLength) {
         lookupGeneration += 1;
@@ -273,6 +275,7 @@ export function createOverlayController({
     });
     try {
       const result = await client.lookup(expression);
+
       if (request !== lookupGeneration) return;
       poll();
       if (request !== lookupGeneration) return;
@@ -319,6 +322,7 @@ export function createOverlayController({
   function postResult() {
     const result = resultView;
     const set = resultSet;
+
     if (!result) return;
     send({
       type: "lookup",
@@ -344,9 +348,11 @@ export function createOverlayController({
     if (!canPoll() || savePending) return;
     poll();
     const result = resultView;
+
     if (result?.lookupId !== lookupId) return;
     const candidate = result.candidates.find(({ id }) => id === candidateId);
     const set = resultSet;
+
     if (set !== destination()) {
       clearLookup();
       return;
@@ -355,6 +361,7 @@ export function createOverlayController({
     const key = saveKey(set, result.expression, candidate.text);
     const states = saveStates;
     const previous = states.get(key);
+
     if (previous && previous.state !== "rejected") return;
     if (client.session() !== "signed-in") {
       states.set(key, {
@@ -486,6 +493,7 @@ export function createOverlayController({
     },
     async receive(value: unknown) {
       const message = parseOverlayMessage(value);
+
       if (!message) return;
       if (message.type === "ready") return markReady();
       if (!enabled || !ready) return;
