@@ -76,6 +76,6 @@ export function createPlaybackInteraction(player: Player) {
     },
     resetVisibilityOverride() {
       visibilityOverridden = false;
-    },
+    }
   };
 }
