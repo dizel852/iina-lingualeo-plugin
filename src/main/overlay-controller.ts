@@ -2,7 +2,7 @@ import {
   maxLookupLength,
   type SubtitleCue,
   selectExpression,
-  subtitleWords,
+  subtitleWords
 } from "../domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../domain/vocabulary";
 import type { LookupResult } from "../lingualeo/contracts";
@@ -14,7 +14,7 @@ import {
   type LookupView,
   type MainMessage,
   type OverlayMessage,
-  parseOverlayMessage,
+  parseOverlayMessage
 } from "../shared/bridge";
 import type { createPlaybackInteraction } from "./playback-interaction";
 
@@ -60,7 +60,7 @@ function saveFeedback(result: SaveResult): CandidateSave {
     return {
       state: "unknown",
       message:
-        "Save could not be confirmed. Check your LinguaLeo vocabulary before retrying.",
+        "Save could not be confirmed. Check your LinguaLeo vocabulary before retrying."
     };
   return {
     state: "rejected",
@@ -69,14 +69,14 @@ function saveFeedback(result: SaveResult): CandidateSave {
         ? "LinguaLeo rejected the save. Check the destination word-set ID."
         : failureMessage(
             new ApiError(result.reason),
-            "Couldn’t save this translation. Try again.",
-          ),
+            "Couldn’t save this translation. Try again."
+          )
   };
 }
 
 function sameSample(
   previous: PrimarySample | null,
-  next: PrimarySample | null,
+  next: PrimarySample | null
 ) {
   return (
     previous?.text === next?.text &&
@@ -97,7 +97,7 @@ export function createOverlayController({
   playback,
   pauseOnLookup,
   wordSetId,
-  client: initialClient,
+  client: initialClient
 }: ControllerOptions) {
   let client = initialClient;
   let mode: LookupMode = "demo";
@@ -125,7 +125,7 @@ export function createOverlayController({
     send({
       type: "session",
       mode,
-      state: signingIn ? "signing-in" : client.session(),
+      state: signingIn ? "signing-in" : client.session()
     });
 
   function clearLookup() {
@@ -150,7 +150,7 @@ export function createOverlayController({
   function publishCue(
     previousCue: SubtitleCue | null,
     changedTrack: boolean,
-    sample: PrimarySample | null,
+    sample: PrimarySample | null
   ) {
     // An empty sample on the same text track is a gap, not a reason to show native subtitles.
     if (changedTrack || !sample || (sample.text && !cue))
@@ -172,16 +172,15 @@ export function createOverlayController({
     painted = false;
     const previousCue = cue;
     track = nextTrack;
-    cue =
-      hasSubtitleWords(nextText)
-        ? {
-            id: String(++cueId),
-            text: nextText,
-            start: sample?.start,
-            end: sample?.end,
-            trackRole: "primary",
-          }
-        : null;
+    cue = hasSubtitleWords(nextText)
+      ? {
+          id: String(++cueId),
+          text: nextText,
+          start: sample?.start,
+          end: sample?.end,
+          trackRole: "primary"
+        }
+      : null;
     publishCue(previousCue, changedTrack, sample);
   }
 
@@ -209,8 +208,8 @@ export function createOverlayController({
           type: "lookup",
           state: {
             type: "error",
-            message: failureMessage(error, "Sign-in failed."),
-          },
+            message: failureMessage(error, "Sign-in failed.")
+          }
         });
     } finally {
       if (authGeneration === attempt) {
@@ -223,7 +222,7 @@ export function createOverlayController({
   async function lookup({
     cueId: requestedId,
     start,
-    end,
+    end
   }: Extract<OverlayMessage, { type: "select-expression" }>) {
     if (!canPoll()) return;
     poll();
@@ -239,8 +238,8 @@ export function createOverlayController({
           state: {
             type: "error",
             message: `Select ${maxLookupLength} characters or fewer.`,
-            selection: range,
-          },
+            selection: range
+          }
         });
       }
       return;
@@ -250,7 +249,7 @@ export function createOverlayController({
 
   async function requestLookup(
     { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
-    range: CueRange,
+    range: CueRange
   ) {
     const request = ++lookupGeneration;
     resultView = undefined;
@@ -262,15 +261,15 @@ export function createOverlayController({
           type: "error",
           message: "Sign in before looking up a subtitle.",
           expression,
-          selection: range,
-        },
+          selection: range
+        }
       });
       return;
     }
     if (pauseOnLookup()) playback.beginLookup();
     send({
       type: "lookup",
-      state: { type: "loading", expression, selection: range },
+      state: { type: "loading", expression, selection: range }
     });
     try {
       const result = await client.lookup(expression);
@@ -279,7 +278,7 @@ export function createOverlayController({
       if (request !== lookupGeneration) return;
       const candidates = result.candidates.map(({ id, text }) => ({
         id,
-        text,
+        text
       }));
       resultView = {
         type: "result",
@@ -288,7 +287,7 @@ export function createOverlayController({
         context,
         selection: range,
         transcription: result.transcription,
-        candidates,
+        candidates
       };
       resultSet = destination();
       postResult();
@@ -301,8 +300,8 @@ export function createOverlayController({
           type: "error",
           message: failureMessage(error, "Lookup failed."),
           expression,
-          selection: range,
-        },
+          selection: range
+        }
       });
     }
   }
@@ -333,14 +332,14 @@ export function createOverlayController({
               ? undefined
               : saveStates.get(saveKey(set, result.expression, candidate.text));
           return save ? { ...candidate, save } : candidate;
-        }),
-      },
+        })
+      }
     });
   }
 
   async function saveTranslation({
     lookupId,
-    candidateId,
+    candidateId
   }: Extract<OverlayMessage, { type: "save-translation" }>) {
     if (!canPoll() || savePending) return;
     poll();
@@ -360,7 +359,7 @@ export function createOverlayController({
     if (client.session() !== "signed-in") {
       states.set(key, {
         state: "rejected",
-        message: "Sign in again before saving.",
+        message: "Sign in again before saving."
       });
       postSession();
       postResult();
@@ -369,14 +368,14 @@ export function createOverlayController({
     await persistTranslation(key, states, {
       expression: result.expression,
       translation: candidate.text,
-      wordSetId: set,
+      wordSetId: set
     });
   }
 
   async function persistTranslation(
     key: string,
     states: typeof saveStates,
-    entry: VocabularyEntry,
+    entry: VocabularyEntry
   ) {
     states.set(key, { state: "saving" });
     savePending = true;
@@ -514,6 +513,6 @@ export function createOverlayController({
           await saveTranslation(message);
           break;
       }
-    },
+    }
   };
 }
