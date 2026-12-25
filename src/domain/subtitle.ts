@@ -40,12 +40,12 @@ export function selectExpression(
     start === cue.text.length - cue.text.trimStart().length &&
     end === cue.text.trimEnd().length;
 
-  if (
-    !wholeCue &&
-    (!words.some((word) => word.start === start) ||
-      !words.some((word) => word.end === end))
-  )
-    return;
+  const hasValidBoundaries =
+    wholeCue ||
+    (words.some((word) => word.start === start) &&
+      words.some((word) => word.end === end));
+
+  if (!hasValidBoundaries) return;
   return {
     cueId: cue.id,
     expression: cue.text.slice(start, end),
