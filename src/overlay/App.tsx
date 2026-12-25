@@ -9,6 +9,7 @@ import {
 } from "react";
 import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
 import type {
+  CandidateSave,
   CueRange,
   LookupMode,
   LookupView,
@@ -173,6 +174,37 @@ function SubtitleWords({
   );
 }
 
+function saveLabel(status: CandidateSave["state"] | undefined, demo: boolean) {
+  switch (status) {
+    case "saved":
+      return demo ? "Demo saved" : "Saved to LinguaLeo";
+    case "saving":
+      return "Saving";
+    case "unknown":
+      return "Unconfirmed save";
+    case "rejected":
+      return "Retry saving";
+    default:
+      return demo ? "Save in demo" : "Save to LinguaLeo";
+  }
+}
+
+function SaveIcon({ status }: { status: CandidateSave["state"] | undefined }) {
+  if (status === "saving")
+    return <span className="spinner" aria-hidden="true" />;
+  const path =
+    status === "saved"
+      ? "m4 8 3 3 5-6"
+      : status === "unknown"
+        ? "M8 4v5m0 3h.01"
+        : "M3 8h10M8 3v10";
+  return (
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path d={path} />
+    </svg>
+  );
+}
+
 function TranslationList({
   lookup,
   demo,
@@ -205,19 +237,20 @@ function TranslationList({
         : lookup.saving
           ? "Saving translation…"
           : "";
+  const saveDisabled = !signedIn || lookup.saveUnavailable || lookup.saving;
+
+  function submit(candidateId: string) {
+    if (submitted.current === lookup) return;
+    submitted.current = lookup;
+    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
+  }
+
   return (
     <div className="translation-results">
       <ul className="translations">
         {lookup.candidates.map(({ id, text, save }) => {
           const status = save?.state;
-          const label =
-            status === "saved"
-              ? `${demo ? "Demo saved" : "Saved to LinguaLeo"}: ${text}`
-              : status === "saving"
-                ? `Saving: ${text}`
-                : status === "unknown"
-                  ? `Unconfirmed save: ${text}`
-                  : `${status === "rejected" ? "Retry saving" : demo ? "Save in demo" : "Save to LinguaLeo"}: ${text}`;
+          const label = `${saveLabel(status, demo)}: ${text}`;
           return (
             <li className="translation" key={id}>
               <span>{text}</span>
@@ -229,37 +262,11 @@ function TranslationList({
                 aria-label={label}
                 title={save && "message" in save ? save.message : label}
                 disabled={
-                  !signedIn ||
-                  lookup.saveUnavailable ||
-                  lookup.saving ||
-                  status === "saved" ||
-                  status === "unknown"
+                  saveDisabled || status === "saved" || status === "unknown"
                 }
-                onClick={() => {
-                  if (submitted.current === lookup) return;
-                  submitted.current = lookup;
-                  send({
-                    type: "save-translation",
-                    lookupId: lookup.lookupId,
-                    candidateId: id,
-                  });
-                }}
+                onClick={() => submit(id)}
               >
-                {status === "saving" ? (
-                  <span className="spinner" aria-hidden="true" />
-                ) : (
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <path
-                      d={
-                        status === "saved"
-                          ? "m4 8 3 3 5-6"
-                          : status === "unknown"
-                            ? "M8 4v5m0 3h.01"
-                            : "M3 8h10M8 3v10"
-                      }
-                    />
-                  </svg>
-                )}
+                <SaveIcon status={status} />
               </button>
               {status === "saved" && (
                 <span className="screen-reader" role="status">
