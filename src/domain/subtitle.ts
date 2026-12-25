@@ -39,7 +39,6 @@ export function selectExpression(
   const wholeCue =
     start === cue.text.length - cue.text.trimStart().length &&
     end === cue.text.trimEnd().length;
-
   const hasValidBoundaries =
     wholeCue ||
     (words.some((word) => word.start === start) &&
