@@ -51,118 +51,141 @@ function printPreview(io: ProbeIO, entry: VocabularyEntry) {
   io.print(`SetWords JSON preview (no session headers):\n${preview}`);
 }
 
+type LatestLookup = { expression: string; result: LookupResult };
+
+async function lookup(client: Client, io: ProbeIO, session: boolean) {
+  const expression = (await io.ask("Expression (en → ru): ")).trim();
+  const result = await client.lookup(
+    expression,
+    pair,
+    session ? "session" : "anonymous",
+  );
+  printLookup(io, result);
+  if (session) return { expression, result };
+}
+
+async function saveOnce(client: Client, io: ProbeIO, latest?: LatestLookup) {
+  if (
+    !latest?.result.candidates.length ||
+    client.session().state !== "signed-in"
+  ) {
+    io.print("A signed-in lookup with selectable translations is required.");
+    return false;
+  }
+  const number = (
+    await io.ask("Choose a displayed translation number: ")
+  ).trim();
+  const candidate = latest.result.candidates.find(
+    ({ id }) => String(Number(id) + 1) === number,
+  );
+  if (!candidate) {
+    io.print("Choose a translation from the current lookup.");
+    return false;
+  }
+  const entry = await collectEntry(
+    io,
+    latest.expression,
+    candidate.text,
+    candidate.imageUrl,
+  );
+  printPreview(io, entry);
+  if (
+    (await io.ask(
+      "Type ADD ONCE to approve this exact write; anything else cancels: ",
+    )) !== "ADD ONCE"
+  ) {
+    io.print("No write sent.");
+    return false;
+  }
+  const result = await client.add(entry);
+  switch (result.state) {
+    case "confirmed":
+      io.print(
+        "Server confirmed the operation. Verify the expression, translation and set in your official dictionary.",
+      );
+      break;
+    case "rejected":
+      io.print(`Save rejected: ${result.reason}. No automatic retry.`);
+      break;
+    case "unknown":
+      io.print(
+        `Save outcome unknown: ${result.reason}. Verify your official dictionary before considering a retry.`,
+      );
+      break;
+  }
+  return true;
+}
+
+function reportProbeError(io: ProbeIO, error: unknown) {
+  if (!(error instanceof ApiError)) throw error;
+  io.print(
+    `Probe error: ${error.code}${error.status ? ` (HTTP ${error.status})` : ""}.`,
+  );
+  if (error.code === "rate-limited")
+    io.print("Stop and respect the provider’s rate limit before trying again.");
+  return error.code === "access-blocked" || error.code === "rate-limited";
+}
+
 export async function runProbe(
   client: Client,
   io: ProbeIO,
   live: boolean,
 ): Promise<void> {
-  let latest: { expression: string; result: LookupResult } | undefined;
+  let latest: LatestLookup | undefined;
+  async function handleCommand(command: string) {
+    switch (command) {
+      case "login": {
+        latest = undefined;
+        const email = (await io.ask("Email: ")).trim();
+        if (!email) break;
+        await client.authenticate(email, await io.ask("Password: ", true));
+        io.print(
+          "Signed in locally. The lookup session still needs verification.",
+        );
+        break;
+      }
+      case "sign-out":
+        client.signOut();
+        latest = undefined;
+        io.print("Local session cleared.");
+        break;
+      case "lookup":
+      case "anonymous":
+        latest = undefined;
+        latest = await lookup(client, io, command === "lookup");
+        break;
+      case "preview": {
+        const expression = (await io.ask("Expression: ")).trim();
+        const translation = (await io.ask("Translation: ")).trim();
+        printPreview(io, await collectEntry(io, expression, translation));
+        break;
+      }
+      case "save":
+        return saveOnce(client, io, latest);
+      default:
+        io.print("Unknown command.");
+    }
+  }
+
   io.print(
     live
       ? "Live probe: use only your own account and provider-permitted access."
       : "Offline preview: network disabled.",
   );
+  const prompt = live
+    ? "login | lookup | anonymous | preview | save | sign-out | quit > "
+    : "preview | quit > ";
   for (;;) {
-    const command = (
-      await io.ask(
-        live
-          ? "login | lookup | anonymous | preview | save | sign-out | quit > "
-          : "preview | quit > ",
-      )
-    ).trim();
+    const command = (await io.ask(prompt)).trim();
     if (command === "quit") return;
     if (!live && command !== "preview") {
       io.print("Live commands require --permitted-live.");
       continue;
     }
     try {
-      if (command === "login") {
-        latest = undefined;
-        const email = (await io.ask("Email: ")).trim();
-        if (!email) continue;
-        await client.authenticate(email, await io.ask("Password: ", true));
-        io.print(
-          "Signed in locally. The lookup session still needs verification.",
-        );
-      } else if (command === "sign-out") {
-        client.signOut();
-        latest = undefined;
-        io.print("Local session cleared.");
-      } else if (command === "lookup" || command === "anonymous") {
-        latest = undefined;
-        const expression = (await io.ask("Expression (en → ru): ")).trim();
-        const result = await client.lookup(
-          expression,
-          pair,
-          command === "lookup" ? "session" : "anonymous",
-        );
-        printLookup(io, result);
-        if (command === "lookup") latest = { expression, result };
-      } else if (command === "preview") {
-        const expression = (await io.ask("Expression: ")).trim();
-        const translation = (await io.ask("Translation: ")).trim();
-        printPreview(io, await collectEntry(io, expression, translation));
-      } else if (command === "save") {
-        if (
-          !latest?.result.candidates.length ||
-          client.session().state !== "signed-in"
-        ) {
-          io.print(
-            "A signed-in lookup with selectable translations is required.",
-          );
-          continue;
-        }
-        const number = (
-          await io.ask("Choose a displayed translation number: ")
-        ).trim();
-        const candidate = latest.result.candidates.find(
-          ({ id }) => String(Number(id) + 1) === number,
-        );
-        if (!candidate) {
-          io.print("Choose a translation from the current lookup.");
-          continue;
-        }
-        const entry = await collectEntry(
-          io,
-          latest.expression,
-          candidate.text,
-          candidate.imageUrl,
-        );
-        printPreview(io, entry);
-        if (
-          (await io.ask(
-            "Type ADD ONCE to approve this exact write; anything else cancels: ",
-          )) !== "ADD ONCE"
-        ) {
-          io.print("No write sent.");
-          continue;
-        }
-        const result = await client.add(entry);
-        if (result.state === "confirmed")
-          io.print(
-            "Server confirmed the operation. Verify the expression, translation and set in your official dictionary.",
-          );
-        if (result.state === "rejected")
-          io.print(`Save rejected: ${result.reason}. No automatic retry.`);
-        if (result.state === "unknown")
-          io.print(
-            `Save outcome unknown: ${result.reason}. Verify your official dictionary before considering a retry.`,
-          );
-        return;
-      } else {
-        io.print("Unknown command.");
-      }
+      if (await handleCommand(command)) return;
     } catch (error) {
-      if (!(error instanceof ApiError)) throw error;
-      io.print(
-        `Probe error: ${error.code}${error.status ? ` (HTTP ${error.status})` : ""}.`,
-      );
-      if (error.code === "rate-limited")
-        io.print(
-          "Stop and respect the provider’s rate limit before trying again.",
-        );
-      if (error.code === "access-blocked" || error.code === "rate-limited")
-        return;
+      if (reportProbeError(io, error)) return;
     }
   }
 }
