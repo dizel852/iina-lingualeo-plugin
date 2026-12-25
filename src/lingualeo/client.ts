@@ -19,6 +19,20 @@ import {
   type Transport,
 } from "./transport";
 
+function failedSave(error: unknown): SaveResult {
+  const reason = error instanceof ApiError ? error.code : "invalid-response";
+  switch (reason) {
+    case "sign-in-required":
+    case "access-blocked":
+    case "rate-limited":
+    case "application":
+    case "transport-unavailable":
+      return { state: "rejected", reason };
+    default:
+      return { state: "unknown", reason };
+  }
+}
+
 export function createLinguaLeoClient(send: Transport, now = Date.now) {
   let auth: { cookie: string; expiresAt: number; deadline: number } | undefined;
   let revision = 0;
@@ -151,20 +165,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         validateSave(body, entry);
         return { state: "confirmed" };
       } catch (error) {
-        const reason =
-          error instanceof ApiError ? error.code : "invalid-response";
-        if (
-          [
-            "sign-in-required",
-            "access-blocked",
-            "rate-limited",
-            "application",
-            "transport-unavailable",
-          ].includes(reason)
-        ) {
-          return { state: "rejected", reason };
-        }
-        return { state: "unknown", reason };
+        return failedSave(error);
       } finally {
         saving = false;
       }
