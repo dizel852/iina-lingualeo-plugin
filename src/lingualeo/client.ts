@@ -40,6 +40,15 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
     return session;
   }
 
+  function checkStatus(status: number, session: typeof auth) {
+    if ((status === 401 || status === 403) && session && auth === session)
+      signOut();
+    if (status === 401) throw new ApiError("sign-in-required", status);
+    if (status === 403) throw new ApiError("access-blocked", status);
+    if (status === 429) throw new ApiError("rate-limited", status);
+    if (status < 200 || status >= 300) throw new ApiError("http", status);
+  }
+
   async function post(
     url: ApiRequest["url"],
     payload: unknown,
@@ -67,12 +76,7 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
       );
     }
     const { status } = response;
-    if ((status === 401 || status === 403) && session && auth === session)
-      signOut();
-    if (status === 401) throw new ApiError("sign-in-required", status);
-    if (status === 403) throw new ApiError("access-blocked", status);
-    if (status === 429) throw new ApiError("rate-limited", status);
-    if (status < 200 || status >= 300) throw new ApiError("http", status);
+    checkStatus(status, session);
     try {
       const body: unknown = JSON.parse(response.text);
       return { body, date: response.date };
