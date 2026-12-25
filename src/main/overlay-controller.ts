@@ -9,6 +9,7 @@ import type { SaveResult, VocabularyEntry } from "../domain/vocabulary";
 import type { LookupResult } from "../lingualeo/contracts";
 import { ApiError } from "../lingualeo/transport";
 import {
+  canSaveCandidate,
   type CandidateSave,
   type CueRange,
   type LookupMode,
@@ -419,10 +420,11 @@ export function createOverlayController({
     const selected = view.candidates.filter(({ id }) => ids.has(id));
 
     if (selected.length !== ids.size) return;
-    const eligible = selected.filter(({ text }) => {
-      const previous = saveStates.get(saveKey(set, view.expression, text));
-      return !previous || previous.state === "rejected";
-    });
+    function isEligible({ text }: ResultView["candidates"][number]) {
+      const key = saveKey(set, view.expression, text);
+      return canSaveCandidate(saveStates.get(key));
+    }
+    const eligible = selected.filter(isEligible);
     return new Set(eligible.map(({ text }) => text));
   }
 
@@ -442,7 +444,6 @@ export function createOverlayController({
     savePending = true;
     try {
       for (const translation of translations) {
-        if (currentSaveLookup(lookupId) !== result) break;
         const key = saveKey(set, view.expression, translation);
         const confirmed = await persistTranslation(key, states, {
           expression: view.expression,
@@ -450,7 +451,7 @@ export function createOverlayController({
           wordSetId: set
         });
 
-        if (!confirmed) break;
+        if (currentSaveLookup(lookupId) !== result || !confirmed) break;
       }
     } finally {
       savePending = false;

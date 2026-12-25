@@ -29,6 +29,10 @@ export type CandidateSave =
   | { state: "saving" | "saved" }
   | { state: "rejected" | "unknown"; message: string };
 
+export function canSaveCandidate(save: CandidateSave | undefined) {
+  return !save || save.state === "rejected";
+}
+
 export type LookupView =
   | { type: "idle" }
   | { type: "loading"; expression: string; selection: CueRange }

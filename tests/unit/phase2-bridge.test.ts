@@ -684,8 +684,13 @@ function deferSave(add: ReturnType<typeof setup>["add"]) {
   return { resolve };
 }
 
-test.each(["dismissal", "account change", "word-set change"] as const)(
-  "a pending batch does not dispatch its second write after %s",
+test.each([
+  "dismissal",
+  "account change",
+  "word-set change",
+  "word-set change on the final write"
+] as const)(
+  "a pending save stops and leaves no stale popup after %s",
   async function cancelsBatch(change) {
     const { controller, session, useCue, send, add, lookup, wordSetId } =
       setup("live");
@@ -710,7 +715,8 @@ test.each(["dismissal", "account change", "word-set change"] as const)(
     const pending = controller.receive({
       type: "save-translations",
       lookupId: result.lookupId,
-      candidateIds: ["0", "1"]
+      candidateIds:
+        change === "word-set change on the final write" ? ["0"] : ["0", "1"]
     });
     expect(add).toHaveBeenCalledTimes(1);
 
@@ -718,7 +724,7 @@ test.each(["dismissal", "account change", "word-set change"] as const)(
       await controller.receive({ type: "close-lookup" });
     if (change === "account change")
       await controller.receive({ type: "sign-out" });
-    if (change === "word-set change") wordSetId.mockReturnValue(43);
+    if (change.startsWith("word-set change")) wordSetId.mockReturnValue(43);
     first.resolve({ state: "confirmed" });
     await pending;
     expect(add).toHaveBeenCalledExactlyOnceWith({

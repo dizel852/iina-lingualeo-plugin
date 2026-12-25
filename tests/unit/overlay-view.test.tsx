@@ -81,13 +81,18 @@ test("renders full-row translation toggles and a separate save action", () => {
     'aria-pressed="true" disabled="" title="Demo saved">Как поживаете?'
   );
   expect(render(lookup)).toContain('aria-disabled="true">Save selected');
+  const lookupOnly = render({ ...lookup, saveUnavailable: true });
+  expect(lookupOnly).toContain(
+    'class="translation-row" aria-pressed="false">Как дела?'
+  );
+  expect(lookupOnly).toContain('aria-disabled="true">Save selected');
   expect(
     render({
       ...lookup,
       saving: true,
       candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }]
     })
-  ).toContain('class="spinner"');
+  ).toContain('role="status">Saving translations…');
   expect(
     render({
       ...lookup,

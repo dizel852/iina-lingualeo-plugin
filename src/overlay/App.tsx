@@ -13,13 +13,14 @@ import {
   subtitleWords,
   trimmedCueBounds
 } from "../domain/subtitle";
-import type {
-  CandidateSave,
-  CueRange,
-  LookupMode,
-  LookupView,
-  MainMessage,
-  OverlayMessage
+import {
+  canSaveCandidate,
+  type CandidateSave,
+  type CueRange,
+  type LookupMode,
+  type LookupView,
+  type MainMessage,
+  type OverlayMessage
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
 
@@ -209,13 +210,9 @@ function TranslationIcon({
       : "M3 8h10M8 3v10";
   return (
     <span className="translation-icon" aria-hidden="true">
-      {status === "saving" ? (
-        <span className="spinner" />
-      ) : (
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d={path} />
-        </svg>
-      )}
+      <svg viewBox="0 0 16 16" aria-hidden="true">
+        <path d={path} />
+      </svg>
     </span>
   );
 }
@@ -254,11 +251,14 @@ function TranslationList({
       (lookup.saveUnavailable
         ? "Set a destination word-set ID in plugin Preferences to save."
         : "");
-  const saveDisabled = !signedIn || !!lookup.saveUnavailable || !!lookup.saving;
   const pending = lookup.candidates.filter(
-    ({ text, save }) => draft.has(text) && (!save || save.state === "rejected")
+    ({ text, save }) => draft.has(text) && canSaveCandidate(save)
   );
-  const submitDisabled = saveDisabled || pending.length === 0;
+  const submitDisabled =
+    !signedIn ||
+    !!lookup.saveUnavailable ||
+    !!lookup.saving ||
+    pending.length === 0;
 
   function toggle(text: string) {
     if (submitted.current === lookup) return;
@@ -300,7 +300,7 @@ function TranslationList({
           className="translation-row"
           data-state={status}
           aria-pressed={selected}
-          disabled={saveDisabled || saved || uncertain}
+          disabled={!!lookup.saving || !canSaveCandidate(save)}
           title={title}
           onClick={() => toggle(text)}
         >
