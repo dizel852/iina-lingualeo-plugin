@@ -5,7 +5,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
+  useState
 } from "react";
 import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
 import type {
@@ -14,7 +14,7 @@ import type {
   LookupMode,
   LookupView,
   MainMessage,
-  OverlayMessage,
+  OverlayMessage
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
 
@@ -33,18 +33,18 @@ function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
   let index = fallback;
   let best = Infinity;
   for (const word of event.currentTarget.querySelectorAll<HTMLElement>(
-    "[data-word]",
+    "[data-word]"
   )) {
     for (const rect of word.getClientRects()) {
       const x = Math.max(
         rect.left - event.clientX,
         event.clientX - rect.right,
-        0,
+        0
       );
       const y = Math.max(
         rect.top - event.clientY,
         event.clientY - rect.bottom,
-        0,
+        0
       );
       const distance = x * x + y * y;
       if (distance >= best) continue;
@@ -58,7 +58,7 @@ function nearestWord(event: PointerEvent<HTMLElement>, fallback: number) {
 function SubtitleWords({
   cue,
   selection,
-  send,
+  send
 }: {
   cue: SubtitleCue;
   selection?: CueRange;
@@ -66,7 +66,7 @@ function SubtitleWords({
 }) {
   const anchor = useRef<number | undefined>(undefined);
   const gesture = useRef<{ pointer: number; from: number; hit: number } | null>(
-    null,
+    null
   );
   const [preview, setPreview] = useState<CueRange>();
   const words = subtitleWords(cue.text);
@@ -81,7 +81,7 @@ function SubtitleWords({
       return {
         cueId: cue.id,
         start: cue.text.length - cue.text.trimStart().length,
-        end: cue.text.trimEnd().length,
+        end: cue.text.trimEnd().length
       };
     const start = words[first]?.start;
     const end = words[last]?.end;
@@ -161,7 +161,7 @@ function SubtitleWords({
               if (event.detail === 0)
                 select(
                   event.shiftKey ? (anchor.current ?? index) : index,
-                  index,
+                  index
                 );
             }}
           >
@@ -209,7 +209,7 @@ function TranslationList({
   lookup,
   demo,
   signedIn,
-  send,
+  send
 }: {
   lookup: Extract<LookupView, { type: "result" }>;
   demo: boolean;
@@ -227,7 +227,7 @@ function TranslationList({
     );
 
   const error = lookup.candidates.find(
-    ({ save }) => save?.state === "rejected" || save?.state === "unknown",
+    ({ save }) => save?.state === "rejected" || save?.state === "unknown"
   );
   const feedback =
     error?.save && "message" in error.save
@@ -287,7 +287,7 @@ function TranslationList({
 function AccountControl({
   demo,
   session,
-  send,
+  send
 }: Pick<AppProps, "session" | "send"> & { demo: boolean }) {
   return (
     <div className="account">
@@ -333,7 +333,7 @@ function popupAnchor(root: HTMLElement, width: number, subtitleFloor: number) {
       left: width / 2,
       right: width / 2,
       top: subtitleFloor,
-      bottom: subtitleFloor,
+      bottom: subtitleFloor
     }
   );
 }
@@ -344,7 +344,7 @@ export function App({
   session,
   mode = "demo",
   lookup,
-  send,
+  send
 }: AppProps) {
   const demo = mode === "demo";
   const popupOpen = lookup.type !== "idle";
@@ -417,12 +417,12 @@ export function App({
       const { left, top, maxHeight } = positionPopup(
         anchor,
         { width, height, subtitleFloor, subtitleCeiling },
-        popup.getBoundingClientRect(),
+        popup.getBoundingClientRect()
       );
       Object.assign(popup.style, {
         left: `${left}px`,
         top: `${top}px`,
-        maxHeight: `${maxHeight}px`,
+        maxHeight: `${maxHeight}px`
       });
       if (list) list.scrollTop = scroll;
     };
