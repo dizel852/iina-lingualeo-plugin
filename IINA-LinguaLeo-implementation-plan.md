@@ -26,8 +26,8 @@ The core risk is the unofficial LinguaLeo API, not the React UI. Validate networ
 3. The plugin displays the current English subtitle text as clickable words. Existing secondary subtitles remain visible in their normal IINA position.
 4. The plugin starts signed out. The user reviews the native redirect and cookie warning and submits the separate LinguaLeo sign-in form to opt into live access. Once signed in, the user clicks a word or selects a phrase such as “give up”, “would have been”, or “how are you”.
 5. Playback pauses if configured and was playing. The plugin captures the selected text and the complete subtitle cue at the time of selection.
-6. A compact overlay displays the selected expression, transcription (when present), and available translations. The user selects the translations they want to save.
-7. The user clicks **Save selected**. The plugin submits the selected translations to the configured set one at a time and stops at the first rejected or unconfirmed write. Confirmed rows remain checked; closing the popup discards unsaved selections.
+6. A compact overlay displays the selected expression, transcription (when present), and available translations.
+7. The user clicks one translation row to save the expression and translation to the configured set. The popup stays open and marks a confirmed save. No further saves are allowed from that popup after confirmation or uncertainty; a rejected save lets the user try again or choose a different translation.
 8. User dismisses the popup with Escape, outside click, or an explicit close control. Playback resumes only if the plugin paused it and the user has not intentionally changed playback state.
 9. The selected item remains in the user's LinguaLeo account independently of IINA.
 
@@ -436,7 +436,7 @@ Use `iina.overlay.loadFile` (verify current API name), package-local HTML and th
 
 Define discriminated message schemas; sample message vocabulary:
 
-- UI → main: overlay-ready, select-expression (cue ID + UTF-16 offsets), save-translations (lookup ID + candidate IDs), close-lookup. Main resolves the original expression and candidate text; the overlay cannot supply save text or a destination.
+- UI → main: overlay-ready, select-expression (cue ID + UTF-16 offsets), save-translation (lookup ID + candidate ID), close-lookup. Main resolves the original expression and candidate text; the overlay cannot supply save text or a destination.
 - main → UI: cue-updated, plugin-state, lookup-loading, lookup-result, lookup-error, save-pending, save-result.
 - Preferences → main: validated non-sensitive settings changes; local sign-in via a dedicated trusted path, never by shipping session credentials to the overlay.
 

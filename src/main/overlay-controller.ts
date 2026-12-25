@@ -374,7 +374,7 @@ export function createOverlayController({
         message: "Sign in again before saving."
       });
       postSession();
-      return false;
+      return "rejected";
     }
     states.set(key, { state: "saving" });
     try {
@@ -393,7 +393,7 @@ export function createOverlayController({
     states.set(key, saveFeedback(saved));
     if (isReady() && states === saveStates && saved.state !== "confirmed")
       postSession();
-    return saved.state === "confirmed";
+    return saved.state;
   }
 
   function currentSaveLookup(lookupId: number) {
@@ -407,48 +407,30 @@ export function createOverlayController({
     return currentResult;
   }
 
-  function selectedTranslations(
-    view: ResultView,
-    set: number,
-    candidateIds: string[]
-  ) {
-    const ids = new Set(candidateIds);
-    const selected = view.candidates.filter(({ id }) => ids.has(id));
-
-    if (selected.length !== ids.size) return;
-    function isEligible({ text }: ResultView["candidates"][number]) {
-      const key = saveKey(set, view.expression, text);
-      return canSaveCandidate(saveStates.get(key));
-    }
-    const eligible = selected.filter(isEligible);
-    return new Set(eligible.map(({ text }) => text));
-  }
-
-  async function saveTranslations({
+  async function saveTranslation({
     lookupId,
-    candidateIds
-  }: Extract<OverlayMessage, { type: "save-translations" }>) {
+    candidateId
+  }: Extract<OverlayMessage, { type: "save-translation" }>) {
     if (savePending) return;
     const result = currentSaveLookup(lookupId);
 
-    if (result?.wordSetId === undefined) return;
+    if (result?.wordSetId === undefined || result.view.saveLocked) return;
     const { view, wordSetId: set } = result;
-    const translations = selectedTranslations(view, set, candidateIds);
+    const candidate = view.candidates.find(({ id }) => id === candidateId);
 
-    if (!translations?.size) return;
-    const states = saveStates;
+    if (!candidate) return;
+    const key = saveKey(set, view.expression, candidate.text);
+
+    if (!canSaveCandidate(saveStates.get(key))) return;
     savePending = true;
     try {
-      for (const translation of translations) {
-        const key = saveKey(set, view.expression, translation);
-        const confirmed = await persistTranslation(key, states, {
-          expression: view.expression,
-          translation,
-          wordSetId: set
-        });
-
-        if (currentSaveLookup(lookupId) !== result || !confirmed) break;
-      }
+      const outcome = await persistTranslation(key, saveStates, {
+        expression: view.expression,
+        translation: candidate.text,
+        wordSetId: set
+      });
+      if (currentSaveLookup(lookupId) === result && outcome !== "rejected")
+        view.saveLocked = true;
     } finally {
       savePending = false;
     }
@@ -595,8 +577,8 @@ export function createOverlayController({
         case "select-expression":
           await lookup(message);
           break;
-        case "save-translations":
-          await saveTranslations(message);
+        case "save-translation":
+          await saveTranslation(message);
           break;
       }
     }

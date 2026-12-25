@@ -54,7 +54,7 @@ test("loading highlights the selected words and both intervening spaces", () => 
   expect(html).toContain('aria-label="Close translation"');
 });
 
-test("renders full-row translation toggles and a separate save action", () => {
+test("translation rows are the only save actions, with feedback and a popup-wide lock", () => {
   const lookup = {
     type: "result",
     expression: "How are you",
@@ -67,26 +67,24 @@ test("renders full-row translation toggles and a separate save action", () => {
       { id: "1", text: "Как поживаете?", save: { state: "saved" } }
     ]
   } as const;
-  expect(render(lookup)).toContain('class="transcription">haʊ ɑː juː');
-  expect(render(lookup)).toContain(
-    'class="translation-row" aria-pressed="false">Как дела?'
+  const html = render(lookup);
+  expect(html).toContain('class="transcription">haʊ ɑː juː');
+  expect(html).toContain('aria-label="Save translation: Как дела?">Как дела?');
+  expect(html).toContain(
+    'data-state="saved" disabled="" title="Saved to LinguaLeo">Как поживаете?'
   );
-  expect(render(lookup)).toContain(
-    'aria-pressed="true" disabled="" title="Saved to LinguaLeo">Как поживаете?'
+  expect(html).not.toContain("Save selected");
+  for (const state of ["saveUnavailable", "saveLocked", "saving"] as const) {
+    expect(render({ ...lookup, [state]: true })).toContain(
+      'class="translation-row" disabled="">Как дела?'
+    );
+  }
+  expect(render({ ...lookup, saveUnavailable: true })).toContain(
+    "Set a destination word-set ID"
   );
-  expect(render(lookup)).toContain('aria-disabled="true">Save selected');
-  const lookupOnly = render({ ...lookup, saveUnavailable: true });
-  expect(lookupOnly).toContain(
-    'class="translation-row" aria-pressed="false">Как дела?'
+  expect(render({ ...lookup, saving: true })).toContain(
+    'role="status">Saving translation…'
   );
-  expect(lookupOnly).toContain('aria-disabled="true">Save selected');
-  expect(
-    render({
-      ...lookup,
-      saving: true,
-      candidates: [{ id: "0", text: "Как дела?", save: { state: "saving" } }]
-    })
-  ).toContain('role="status">Saving translations…');
   expect(
     render({
       ...lookup,

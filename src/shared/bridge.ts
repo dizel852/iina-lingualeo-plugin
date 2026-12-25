@@ -17,7 +17,7 @@ export type OverlayMessage =
   | { type: "rendered"; cueId: string }
   | { type: "hover"; inside: boolean }
   | ({ type: "select-expression" } & CueRange)
-  | { type: "save-translations"; lookupId: number; candidateIds: string[] };
+  | { type: "save-translation"; lookupId: number; candidateId: string };
 
 export interface CueRange {
   cueId: string;
@@ -51,6 +51,7 @@ export type LookupView =
       selection: CueRange;
       saveUnavailable?: true;
       saving?: true;
+      saveLocked?: true;
       candidates: readonly { id: string; text: string; save?: CandidateSave }[];
     };
 
@@ -89,19 +90,11 @@ function isCueRange(value: unknown): value is CueRange {
   );
 }
 
-function isCandidateIds(value: unknown): value is string[] {
-  if (!Array.isArray(value) || value.length === 0) return false;
-  for (const id of value) {
-    if (typeof id !== "string" || !/^[0-9]{1,16}$/.test(id)) return false;
-  }
-  return true;
-}
-
 export function parseOverlayMessage(
   value: unknown
 ): OverlayMessage | undefined {
   if (!record(value)) return;
-  const { type, cueId, lookupId, candidateIds } = value;
+  const { type, cueId, lookupId, candidateId } = value;
   const fields = Object.keys(value).length;
 
   if (
@@ -115,13 +108,14 @@ export function parseOverlayMessage(
     return { type };
   if (
     fields === 3 &&
-    type === "save-translations" &&
+    type === "save-translation" &&
     typeof lookupId === "number" &&
     Number.isSafeInteger(lookupId) &&
     lookupId > 0 &&
-    isCandidateIds(candidateIds)
+    typeof candidateId === "string" &&
+    /^[0-9]{1,16}$/.test(candidateId)
   )
-    return { type, lookupId, candidateIds };
+    return { type, lookupId, candidateId };
   if (fields === 2 && type === "hover" && typeof value.inside === "boolean")
     return { type, inside: value.inside };
   if (fields === 2 && type === "rendered" && isCueId(cueId))
@@ -174,6 +168,7 @@ function isLookup(value: unknown): value is LookupView {
     isCueRange(value.selection) &&
     (value.saveUnavailable === undefined || value.saveUnavailable === true) &&
     (value.saving === undefined || value.saving === true) &&
+    (value.saveLocked === undefined || value.saveLocked === true) &&
     (value.transcription === undefined ||
       typeof value.transcription === "string") &&
     Array.isArray(value.candidates) &&

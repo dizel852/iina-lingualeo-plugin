@@ -479,9 +479,9 @@ test("a failed save progress publish sends no write and a fresh selection can sa
     if (result?.type !== "lookup" || result.state.type !== "result")
       throw Error("missing live result");
     return {
-      type: "save-translations",
+      type: "save-translation",
       lookupId: result.state.lookupId,
-      candidateIds: ["1"]
+      candidateId: "1"
     };
   }
 
@@ -527,11 +527,13 @@ async function savesOnlyOnceAfterUnconfirmedWrite(outcome: string) {
   if (result?.type !== "lookup" || result.state.type !== "result")
     throw Error("missing lookup result");
   const message = {
-    type: "save-translations",
+    type: "save-translation",
     lookupId: result.state.lookupId,
-    candidateIds: ["1"]
+    candidateId: "1"
   };
-  await controller.receive({ ...message, candidateIds: ["forged"] });
+  await controller.receive({ ...message, candidateId: ["1"] });
+  await controller.receive({ ...message, candidateId: "forged" });
+  await controller.receive({ ...message, candidateId: "99" });
   await controller.receive({ ...message, lookupId: message.lookupId + 1 });
   await controller.receive({ ...message, text: "forged" });
   expect(add).not.toHaveBeenCalled();
@@ -566,55 +568,78 @@ test.each(["unknown", "throws"])(
 );
 
 test.each(["rejected", "unknown"] as const)(
-  "a batch stops on %s, preserving earlier confirmations and untouched rows",
-  async function stopsBatch(state) {
+  "only a rejection allows another choice in the same popup after a %s outcome",
+  async function chooseAfterSave(state) {
     const { controller, send, cue, lookup, add, wordSetId } =
       await setupSignedInCue("How are you?");
     wordSetId.mockReturnValue(42);
-    lookup.mockResolvedValueOnce({
-      candidates: ["first", "first", "second", "third"].map((text, index) => ({
+    lookup.mockResolvedValue({
+      candidates: ["first", "second", "first", "second"].map((text, index) => ({
         id: String(index),
         text,
         imageUrl: "private image metadata"
       }))
     });
-    await controller.receive(select(cue, 0, 12));
+    const selection = select(cue, 0, 12);
+    await controller.receive(selection);
     const result = lookupUpdates(send).at(-1);
 
     if (result?.type !== "result") throw Error("missing lookup result");
     const choice = {
-      type: "save-translations",
+      type: "save-translation",
       lookupId: result.lookupId,
-      candidateIds: ["0", "1", "2", "3"]
+      candidateId: "0"
     };
-    add
-      .mockResolvedValueOnce({ state: "confirmed" })
-      .mockResolvedValueOnce(
-        state === "unknown"
-          ? { state, reason: "timeout" }
-          : { state, reason: "application" }
-      );
-    await controller.receive({ ...choice, candidateIds: ["0", "99"] });
-    expect(add).not.toHaveBeenCalled();
+    add.mockResolvedValueOnce(
+      state === "unknown"
+        ? { state, reason: "timeout" }
+        : { state, reason: "application" }
+    );
     await controller.receive(choice);
-    expect(add.mock.calls.map(([entry]) => entry.translation)).toEqual([
-      "first",
-      "second"
-    ]);
     expect(lookupUpdates(send).at(-1)).toMatchObject({
       type: "result",
+      lookupId: result.lookupId,
       candidates: [
-        { save: { state: "saved" } },
-        { save: { state: "saved" } },
         { save: { state } },
-        { id: "3", text: "third" }
+        { text: "second" },
+        { save: { state } },
+        { text: "second" }
       ]
     });
-    const eligible = state === "unknown" ? ["3"] : ["2", "3"];
-    await controller.receive({ ...choice, candidateIds: eligible });
-    expect(add.mock.calls.slice(2).map(([entry]) => entry.translation)).toEqual(
-      state === "unknown" ? ["third"] : ["second", "third"]
+    await controller.receive({ ...choice, candidateId: "1" });
+    await controller.receive(choice);
+    expect(add.mock.calls.map(([entry]) => entry.translation)).toEqual(
+      state === "unknown" ? ["first"] : ["first", "second"]
     );
+    expect(lookupUpdates(send).at(-1)).toMatchObject({
+      type: "result",
+      saveLocked: true
+    });
+
+    await controller.receive({ type: "close-lookup" });
+    await controller.receive(selection);
+    const reopened = lookupUpdates(send).at(-1);
+
+    if (reopened?.type !== "result") throw Error("missing reopened lookup");
+    const blockedId = state === "unknown" ? "2" : "3";
+    const availableId = state === "unknown" ? "1" : "0";
+    add.mockClear();
+    await controller.receive({
+      ...choice,
+      lookupId: reopened.lookupId,
+      candidateId: blockedId
+    });
+    expect(add).not.toHaveBeenCalled();
+    await controller.receive({
+      ...choice,
+      lookupId: reopened.lookupId,
+      candidateId: availableId
+    });
+    expect(add).toHaveBeenCalledExactlyOnceWith({
+      expression: "How are you?",
+      translation: state === "unknown" ? "second" : "first",
+      wordSetId: 42
+    });
   }
 );
 
@@ -656,9 +681,9 @@ test("changing the word set dismisses the old lookup and a fresh choice saves to
 
   if (initial?.type !== "result") throw Error("missing initial lookup result");
   const choice = {
-    type: "save-translations",
+    type: "save-translation",
     lookupId: initial.lookupId,
-    candidateIds: ["2"]
+    candidateId: "2"
   };
   expect(pause).toHaveBeenCalledTimes(1);
   expect(resume).not.toHaveBeenCalled();
@@ -700,14 +725,9 @@ function deferSave(add: ReturnType<typeof setup>["add"]) {
   return { resolve };
 }
 
-test.each([
-  "dismissal",
-  "account change",
-  "word-set change",
-  "word-set change on the final write"
-] as const)(
-  "a pending save stops and leaves no stale popup after %s",
-  async function cancelsBatch(change) {
+test.each(["dismissal", "account change", "word-set change"] as const)(
+  "a pending save leaves no stale popup after %s",
+  async function finishesAfterPopupChange(change) {
     const { controller, session, useCue, send, add, lookup, wordSetId } =
       setup();
     useCue("How are you?");
@@ -729,10 +749,14 @@ test.each([
     if (result?.type !== "result") throw Error("missing lookup result");
     const first = deferSave(add);
     const pending = controller.receive({
-      type: "save-translations",
+      type: "save-translation",
       lookupId: result.lookupId,
-      candidateIds:
-        change === "word-set change on the final write" ? ["0"] : ["0", "1"]
+      candidateId: "0"
+    });
+    await controller.receive({
+      type: "save-translation",
+      lookupId: result.lookupId,
+      candidateId: "1"
     });
     expect(add).toHaveBeenCalledTimes(1);
 
@@ -740,7 +764,7 @@ test.each([
       await controller.receive({ type: "close-lookup" });
     if (change === "account change")
       await controller.receive({ type: "sign-out" });
-    if (change.startsWith("word-set change")) wordSetId.mockReturnValue(43);
+    if (change === "word-set change") wordSetId.mockReturnValue(43);
     first.resolve({ state: "confirmed" });
     await pending;
     expect(add).toHaveBeenCalledExactlyOnceWith({
@@ -766,9 +790,9 @@ test("a live save requires a destination, stays exclusive across reload, and can
     throw Error("missing live result");
   expect(result.state.saveUnavailable).toBe(true);
   await controller.receive({
-    type: "save-translations",
+    type: "save-translation",
     lookupId: result.state.lookupId,
-    candidateIds: ["1"]
+    candidateId: "1"
   });
   expect(add).not.toHaveBeenCalled();
 
@@ -779,9 +803,9 @@ test("a live save requires a destination, stays exclusive across reload, and can
     throw Error("missing live result");
   const reply = deferSave(add);
   const choice = {
-    type: "save-translations",
+    type: "save-translation",
     lookupId: result.state.lookupId,
-    candidateIds: ["1"]
+    candidateId: "1"
   };
   const pending = controller.receive(choice);
   expect(send.mock.lastCall?.[0]).toMatchObject({
