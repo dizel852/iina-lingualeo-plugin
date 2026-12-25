@@ -43,6 +43,16 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["tests/**"],
+      "linter": {
+        "rules": {
+          "nursery": { "noExcessiveNestedCalls": "off" }
+        }
+      }
+    }
+  ],
   "linter": {
     "rules": {
       "preset": "recommended",
@@ -52,6 +62,12 @@
           "options": {
             "maxAllowedComplexity": 15
           }
+        }
+      },
+      "nursery": {
+        "noExcessiveNestedCalls": {
+          "level": "error",
+          "options": { "max": 2 }
         }
       },
       "suspicious": {

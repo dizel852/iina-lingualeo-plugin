@@ -30,7 +30,7 @@ function Overlay() {
   const [lookup, setLookup] = useState<LookupView>({ type: "idle" });
 
   useEffect(() => {
-    bridge?.onMessage(overlayOutput, (payload) => {
+    function handleMainMessage(payload: unknown) {
       const message = decodeMainMessage(payload);
 
       if (message?.type === "hello") send({ type: "ready" });
@@ -39,7 +39,9 @@ function Overlay() {
         setReplacePrimary(message.replacePrimary);
       if (message?.type === "session") setSession(message);
       if (message?.type === "lookup") setLookup(message.state);
-    });
+    }
+
+    bridge?.onMessage(overlayOutput, handleMainMessage);
     // Ready also covers a WebView that commits before/after IINA's didFinish event.
     send({ type: "ready" });
   }, []);

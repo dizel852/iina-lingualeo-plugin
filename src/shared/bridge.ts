@@ -131,7 +131,8 @@ export function encodeMainMessage(message: MainMessage): { encoded: string } {
 export function decodeMainMessage(payload: unknown): MainMessage | undefined {
   if (!record(payload) || typeof payload.encoded !== "string") return;
   try {
-    return parseMainMessage(JSON.parse(decodeURIComponent(payload.encoded)));
+    const decoded = decodeURIComponent(payload.encoded);
+    return parseMainMessage(JSON.parse(decoded));
   } catch {
     return;
   }
