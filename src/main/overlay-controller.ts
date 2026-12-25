@@ -345,7 +345,7 @@ export function createOverlayController({
     if (!canPoll() || savePending) return;
     poll();
     const result = resultView;
-    if (!result || result.lookupId !== lookupId) return;
+    if (result?.lookupId !== lookupId) return;
     const candidate = result.candidates.find(({ id }) => id === candidateId);
     const set = resultSet;
     if (set !== destination()) {
@@ -366,16 +366,24 @@ export function createOverlayController({
       postResult();
       return;
     }
+    await persistTranslation(key, states, {
+      expression: result.expression,
+      translation: candidate.text,
+      wordSetId: set,
+    });
+  }
+
+  async function persistTranslation(
+    key: string,
+    states: typeof saveStates,
+    entry: VocabularyEntry,
+  ) {
     states.set(key, { state: "saving" });
     savePending = true;
     postResult();
     let saved: SaveResult;
     try {
-      saved = await client.add({
-        expression: result.expression,
-        translation: candidate.text,
-        wordSetId: set,
-      });
+      saved = await client.add(entry);
     } catch {
       saved = { state: "unknown", reason: "unexpected-response" };
     }
