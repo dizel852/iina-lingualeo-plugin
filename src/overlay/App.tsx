@@ -317,6 +317,27 @@ function AccountControl({
   );
 }
 
+function popupAnchor(root: HTMLElement, width: number, subtitleFloor: number) {
+  const subtitle = root.querySelector(".cue");
+  const words = subtitle?.querySelectorAll(".word.selected");
+  const first = words?.[0];
+  const last = words?.[words.length - 1];
+  if (first && last) {
+    const range = document.createRange();
+    range.setStartBefore(first);
+    range.setEndAfter(last);
+    return range.getBoundingClientRect();
+  }
+  return (
+    subtitle?.getBoundingClientRect() ?? {
+      left: width / 2,
+      right: width / 2,
+      top: subtitleFloor,
+      bottom: subtitleFloor,
+    }
+  );
+}
+
 export function App({
   cue,
   replacePrimary = false,
@@ -383,31 +404,13 @@ export function App({
     const popup = panel.current;
     const root = overlay.current;
     if (!popup || !root) return;
-    function place() {
-      if (!popup || !root) return;
+    const place = () => {
       const width = window.innerWidth;
       const height = window.innerHeight;
       // IINA does not expose the secondary subtitle's actual bounds.
       const subtitleFloor = height * (replacePrimary ? 0.88 : 0.76);
       const subtitleCeiling = height * 0.14;
-      const subtitle = root.querySelector(".cue");
-      const words = subtitle?.querySelectorAll(".word.selected");
-      const first = words?.[0];
-      const last = words?.[words.length - 1];
-      const range = document.createRange();
-      if (first && last) {
-        range.setStartBefore(first);
-        range.setEndAfter(last);
-      }
-      const anchor =
-        first && last
-          ? range.getBoundingClientRect()
-          : (subtitle?.getBoundingClientRect() ?? {
-              left: width / 2,
-              right: width / 2,
-              top: subtitleFloor,
-              bottom: subtitleFloor,
-            });
+      const anchor = popupAnchor(root, width, subtitleFloor);
       const list = popup.querySelector(".translations");
       const scroll = list?.scrollTop ?? 0;
       popup.style.maxHeight = "none";
@@ -422,7 +425,7 @@ export function App({
         maxHeight: `${maxHeight}px`,
       });
       if (list) list.scrollTop = scroll;
-    }
+    };
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
