@@ -2,7 +2,7 @@ import {
   type Credentials,
   loginInput,
   loginOutput,
-  parseLoginMessage,
+  parseLoginMessage
 } from "../shared/login-bridge";
 
 export type LoginWindow = Pick<
@@ -20,7 +20,7 @@ function handleLoginMessage(
   id: number,
   payload: unknown,
   isOpen: (() => boolean | undefined) | undefined,
-  settle: (credentials?: Credentials) => void,
+  settle: (credentials?: Credentials) => void
 ) {
   const message = parseLoginMessage(payload);
   if (!message) return;
@@ -75,6 +75,6 @@ export function createLoginPrompt(window: LoginWindow) {
           reject(new Error("Could not open local LinguaLeo sign-in."));
         }
       });
-    },
+    }
   };
 }
