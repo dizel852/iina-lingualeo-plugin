@@ -71,7 +71,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 export function parseOverlayMessage(
-  value: unknown,
+  value: unknown
 ): OverlayMessage | undefined {
   if (!record(value)) return;
   const { type, cueId, lookupId, candidateId } = value;
@@ -139,7 +139,10 @@ export function decodeMainMessage(payload: unknown): MainMessage | undefined {
 function parseMainMessage(value: unknown): MainMessage | undefined {
   if (!record(value)) return;
   if (value.type === "hello") return { type: "hello" };
-  if (value.type === "presentation" && typeof value.replacePrimary === "boolean")
+  if (
+    value.type === "presentation" &&
+    typeof value.replacePrimary === "boolean"
+  )
     return { type: "presentation", replacePrimary: value.replacePrimary };
   if (value.type === "cue" && (value.cue === null || isCue(value.cue)))
     return { type: "cue", cue: value.cue };
@@ -192,7 +195,7 @@ function isLookup(value: unknown): value is LookupView {
         record(row) &&
         typeof row.id === "string" &&
         typeof row.text === "string" &&
-        (row.save === undefined || isCandidateSave(row.save)),
+        (row.save === undefined || isCandidateSave(row.save))
     )
   );
 }
