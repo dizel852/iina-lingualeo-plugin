@@ -1,6 +1,7 @@
 import {
   maxCueLength,
   maxLookupLength,
+  type Selection,
   type SubtitleCue,
   selectExpression,
   subtitleWords
@@ -92,6 +93,22 @@ function hasSubtitleWords(text: string) {
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
+
+function buildLookupResult(
+  lookupId: number,
+  { expression, context, cueId, offsets }: Selection,
+  result: LookupResult
+): ResultView {
+  return {
+    type: "result",
+    lookupId,
+    expression,
+    context,
+    selection: { cueId, ...offsets },
+    transcription: result.transcription,
+    candidates: result.candidates.map(({ id, text }) => ({ id, text }))
+  };
+}
 
 export function createOverlayController({
   readCue,
@@ -259,6 +276,17 @@ export function createOverlayController({
     });
   }
 
+  function postLookupError(
+    message: string,
+    expression: string,
+    selection: CueRange
+  ) {
+    send({
+      type: "lookup",
+      state: { type: "error", message, expression, selection }
+    });
+  }
+
   async function fetchLookup(
     expression: string
   ): Promise<{ result: LookupResult } | { error: unknown }> {
@@ -269,33 +297,29 @@ export function createOverlayController({
     }
   }
 
-  function refreshSessionAfterLookupFailure(request: number) {
+  function refreshSessionAfterLookupFailure(lookupId: number) {
     // A stale failure only needs to report expiry of the session it used.
     if (
       isReady() &&
-      (request === lookupGeneration || client.session() === "signed-out")
+      (lookupId === lookupGeneration || client.session() === "signed-out")
     )
       postSession();
   }
 
-  async function requestLookup(
-    { expression, context }: NonNullable<ReturnType<typeof selectExpression>>,
-    range: CueRange
-  ) {
-    const request = ++lookupGeneration;
+  async function requestLookup(selection: Selection) {
+    const lookupId = ++lookupGeneration;
     const authGenerationAtRequest = authGeneration;
+    const { expression, cueId, offsets } = selection;
+    const range = { cueId, ...offsets };
+
     currentResult = undefined;
     if (client.session() !== "signed-in") {
       postSession();
-      send({
-        type: "lookup",
-        state: {
-          type: "error",
-          message: "Sign in before looking up a subtitle.",
-          expression,
-          selection: range
-        }
-      });
+      postLookupError(
+        "Sign in before looking up a subtitle.",
+        expression,
+        range
+      );
       return;
     }
     if (pauseOnLookup()) playback.beginLookup();
@@ -305,34 +329,20 @@ export function createOverlayController({
     });
     const reply = await fetchLookup(expression);
 
-    if (request === lookupGeneration) poll();
+    if (lookupId === lookupGeneration) poll();
     if (authGenerationAtRequest !== authGeneration) return;
-    if ("error" in reply) refreshSessionAfterLookupFailure(request);
-    if (request !== lookupGeneration) return;
+    if ("error" in reply) refreshSessionAfterLookupFailure(lookupId);
+    if (lookupId !== lookupGeneration) return;
     if ("error" in reply) {
-      send({
-        type: "lookup",
-        state: {
-          type: "error",
-          message: failureMessage(reply.error, "Lookup failed."),
-          expression,
-          selection: range
-        }
-      });
+      postLookupError(
+        failureMessage(reply.error, "Lookup failed."),
+        expression,
+        range
+      );
       return;
     }
-    const { result } = reply;
-    const candidates = result.candidates.map(({ id, text }) => ({ id, text }));
     currentResult = {
-      view: {
-        type: "result",
-        lookupId: request,
-        expression,
-        context,
-        selection: range,
-        transcription: result.transcription,
-        candidates
-      },
+      view: buildLookupResult(lookupId, selection, reply.result),
       wordSetId: destination()
     };
     postResult();
@@ -346,7 +356,6 @@ export function createOverlayController({
     if (!canPoll()) return;
     poll();
     if (!cue || cue.id !== requestedId) return;
-    const range = { cueId: requestedId, start, end };
     const selection = selectExpression(cue, start, end);
 
     if (!selection) {
@@ -358,13 +367,13 @@ export function createOverlayController({
           state: {
             type: "error",
             message: `Select ${maxLookupLength} characters or fewer.`,
-            selection: range
+            selection: { cueId: requestedId, start, end }
           }
         });
       }
       return;
     }
-    await requestLookup(selection, range);
+    await requestLookup(selection);
   }
 
   async function persistTranslation(

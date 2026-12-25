@@ -348,6 +348,33 @@ function popupAnchor(root: HTMLElement, width: number, subtitleFloor: number) {
   );
 }
 
+function placeLookupPopup(
+  root: HTMLElement,
+  popup: HTMLElement,
+  replacePrimary: boolean
+) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  // IINA does not expose the secondary subtitle's actual bounds.
+  const subtitleFloor = height * (replacePrimary ? 0.88 : 0.76);
+  const subtitleCeiling = height * 0.14;
+  const anchor = popupAnchor(root, width, subtitleFloor);
+  const list = popup.querySelector(".translations");
+  const scroll = list?.scrollTop ?? 0;
+  popup.style.maxHeight = "none";
+  const { left, top, maxHeight } = positionPopup(
+    anchor,
+    { width, height, subtitleFloor, subtitleCeiling },
+    popup.getBoundingClientRect()
+  );
+  Object.assign(popup.style, {
+    left: `${left}px`,
+    top: `${top}px`,
+    maxHeight: `${maxHeight}px`
+  });
+  if (list) list.scrollTop = scroll;
+}
+
 export function App({
   cue,
   replacePrimary = false,
@@ -382,15 +409,24 @@ export function App({
     return () => window.removeEventListener("blur", endHover);
   }, [endHover]);
 
+  const closeLookupFromKeyboard = useCallback(() => {
+    overlay.current
+      ?.querySelector<HTMLButtonElement>(".word.selected")
+      ?.focus({ preventScroll: true });
+    send({ type: "close-lookup" });
+  }, [send]);
+
+  function handleCloseClick(event: MouseEvent<HTMLButtonElement>) {
+    if (event.detail === 0) closeLookupFromKeyboard();
+    else send({ type: "close-lookup" });
+  }
+
   useEffect(() => {
     if (!popupOpen) return;
     function onEscape(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
       event.preventDefault();
-      overlay.current
-        ?.querySelector<HTMLButtonElement>(".word.selected")
-        ?.focus({ preventScroll: true });
-      send({ type: "close-lookup" });
+      closeLookupFromKeyboard();
     }
     function onOutside(event: globalThis.PointerEvent) {
       if (
@@ -405,7 +441,7 @@ export function App({
       document.removeEventListener("keydown", onEscape);
       document.removeEventListener("pointerdown", onOutside);
     };
-  }, [popupOpen, send]);
+  }, [popupOpen, closeLookupFromKeyboard, send]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-measure rendered text after a cue or popup update.
   useLayoutEffect(() => {
@@ -413,28 +449,7 @@ export function App({
     const root = overlay.current;
 
     if (!popup || !root) return;
-    const place = () => {
-      const width = window.innerWidth;
-      const height = window.innerHeight;
-      // IINA does not expose the secondary subtitle's actual bounds.
-      const subtitleFloor = height * (replacePrimary ? 0.88 : 0.76);
-      const subtitleCeiling = height * 0.14;
-      const anchor = popupAnchor(root, width, subtitleFloor);
-      const list = popup.querySelector(".translations");
-      const scroll = list?.scrollTop ?? 0;
-      popup.style.maxHeight = "none";
-      const { left, top, maxHeight } = positionPopup(
-        anchor,
-        { width, height, subtitleFloor, subtitleCeiling },
-        popup.getBoundingClientRect()
-      );
-      Object.assign(popup.style, {
-        left: `${left}px`,
-        top: `${top}px`,
-        maxHeight: `${maxHeight}px`
-      });
-      if (list) list.scrollTop = scroll;
-    };
+    const place = () => placeLookupPopup(root, popup, replacePrimary);
     place();
     window.addEventListener("resize", place);
     return () => window.removeEventListener("resize", place);
@@ -492,13 +507,7 @@ export function App({
               data-clickable
               className="close-translation"
               aria-label="Close translation"
-              onClick={(event) => {
-                if (event.detail === 0)
-                  overlay.current
-                    ?.querySelector<HTMLButtonElement>(".word.selected")
-                    ?.focus({ preventScroll: true });
-                send({ type: "close-lookup" });
-              }}
+              onClick={handleCloseClick}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
                 <path d="m4 4 8 8m0-8-8 8" />
