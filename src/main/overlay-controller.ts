@@ -350,9 +350,17 @@ export function createOverlayController({
     states: typeof saveStates,
     entry: VocabularyEntry
   ) {
+    const previous = states.get(key);
     states.set(key, { state: "saving" });
     savePending = true;
-    postResult();
+    try {
+      postResult();
+    } catch (error) {
+      savePending = false;
+      if (previous) states.set(key, previous);
+      else states.delete(key);
+      throw error;
+    }
     let saved: SaveResult;
     try {
       saved = await client.add(entry);
