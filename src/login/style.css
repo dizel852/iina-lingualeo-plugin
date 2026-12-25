@@ -3,9 +3,8 @@
     14px / 1.35 -apple-system,
     BlinkMacSystemFont,
     sans-serif;
-  color-scheme: dark;
-  background: #181a1d;
-  color: #fff;
+  color-scheme: light dark;
+  background: Canvas;
 }
 
 body {
@@ -22,7 +21,9 @@ main {
   margin: auto;
   padding: 1.35rem;
   border-radius: 0.85rem;
+  color-scheme: dark;
   background: #222427;
+  color: #fff;
   box-shadow: 0 5px 24px rgb(0 0 0 / 35%);
 }
 
@@ -73,17 +74,17 @@ button:hover:not(:disabled) {
   background: rgb(255 255 255 / 10%);
 }
 
-#submit {
+.primary {
   border-color: #638dd1;
   background: #235bb5;
   font-weight: 600;
 }
 
-#submit:hover:not(:disabled) {
+.primary:hover:not(:disabled) {
   background: #2c65bd;
 }
 
-#submit:disabled {
+.primary:disabled {
   opacity: 0.55;
   cursor: default;
 }
