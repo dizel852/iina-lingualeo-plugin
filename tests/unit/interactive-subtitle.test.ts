@@ -24,8 +24,25 @@ test("words preserve UTF-16 offsets and a phrase preserves the original interior
   });
   expect(selectExpression(cue, 3, 7)).toBeUndefined();
   expect(selectExpression(cue, 2, 2)).toBeUndefined();
+});
+
+test("a whole-cue selection preserves punctuation, line breaks and non-BMP text", () => {
+  const text = " \t“𐐀 cat,\n🐈 dog!” \n";
+
+  expect(selectExpression({ ...cue, text }, 2, 19)).toEqual({
+    cueId: "1",
+    expression: "“𐐀 cat,\n🐈 dog!”",
+    context: text,
+    offsets: { start: 2, end: 19 }
+  });
+});
+
+test("the expression limit is 200 UTF-16 code units", () => {
+  const text = "𐐀".repeat(100);
+
+  expect(selectExpression({ ...cue, text }, 0, 200)?.expression).toBe(text);
   expect(
-    selectExpression({ ...cue, text: "x".repeat(201) }, 0, 201)
+    selectExpression({ ...cue, text: `${text}a` }, 0, 201)
   ).toBeUndefined();
 });
 

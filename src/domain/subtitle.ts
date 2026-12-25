@@ -13,7 +13,15 @@ export interface Selection {
   readonly offsets: { readonly start: number; readonly end: number };
 }
 
+export const maxCueLength = 8192;
 export const maxLookupLength = 200;
+
+export function trimmedCueBounds(text: string) {
+  return {
+    start: text.length - text.trimStart().length,
+    end: text.trimEnd().length
+  };
+}
 
 export function subtitleWords(text: string) {
   return Array.from(
@@ -36,9 +44,8 @@ export function selectExpression(
   const words = subtitleWords(cue.text);
 
   if (!words.length) return;
-  const wholeCue =
-    start === cue.text.length - cue.text.trimStart().length &&
-    end === cue.text.trimEnd().length;
+  const bounds = trimmedCueBounds(cue.text);
+  const wholeCue = start === bounds.start && end === bounds.end;
   const hasValidBoundaries =
     wholeCue ||
     (words.some((word) => word.start === start) &&

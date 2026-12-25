@@ -1,4 +1,5 @@
 import {
+  maxCueLength,
   maxLookupLength,
   type SubtitleCue,
   selectExpression,
@@ -87,7 +88,7 @@ function sameSample(
 }
 
 function hasSubtitleWords(text: string) {
-  return text.length <= 8192 && subtitleWords(text).length > 0;
+  return text.length <= maxCueLength && subtitleWords(text).length > 0;
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
@@ -118,8 +119,9 @@ export function createOverlayController({
   let lookupGeneration = 0;
   let authGeneration = 0;
   let signingIn = false;
-  let resultView: ResultView | undefined;
-  let resultSet: number | undefined;
+  let currentResult:
+    | { view: ResultView; wordSetId: number | undefined }
+    | undefined;
   let savePending = false;
   let saveStates = new Map<string, CandidateSave>();
 
@@ -134,7 +136,7 @@ export function createOverlayController({
 
   function clearLookup() {
     lookupGeneration += 1;
-    resultView = undefined;
+    currentResult = undefined;
     playback.closeLookup();
     if (isReady()) send({ type: "lookup", state: { type: "idle" } });
   }
@@ -235,25 +237,42 @@ export function createOverlayController({
     JSON.stringify([set, expression, translation]);
 
   function postResult() {
-    const result = resultView;
-    const set = resultSet;
-
-    if (!result) return;
+    if (!currentResult) return;
+    const { view, wordSetId: set } = currentResult;
     send({
       type: "lookup",
       state: {
-        ...result,
+        ...view,
         ...(set === undefined && { saveUnavailable: true }),
         ...(savePending && { saving: true }),
-        candidates: result.candidates.map((candidate) => {
+        candidates: view.candidates.map((candidate) => {
           const save =
             set === undefined
               ? undefined
-              : saveStates.get(saveKey(set, result.expression, candidate.text));
+              : saveStates.get(saveKey(set, view.expression, candidate.text));
           return save ? { ...candidate, save } : candidate;
         })
       }
     });
+  }
+
+  async function fetchLookup(
+    expression: string
+  ): Promise<{ result: LookupResult } | { error: unknown }> {
+    try {
+      return { result: await client.lookup(expression) };
+    } catch (error) {
+      return { error };
+    }
+  }
+
+  function refreshSessionAfterLookupFailure(request: number) {
+    // A stale failure only needs to report expiry of the session it used.
+    if (
+      isReady() &&
+      (request === lookupGeneration || client.session() === "signed-out")
+    )
+      postSession();
   }
 
   async function requestLookup(
@@ -261,7 +280,8 @@ export function createOverlayController({
     range: CueRange
   ) {
     const request = ++lookupGeneration;
-    resultView = undefined;
+    const authGenerationAtRequest = authGeneration;
+    currentResult = undefined;
     if (client.session() !== "signed-in") {
       postSession();
       send({
@@ -280,17 +300,28 @@ export function createOverlayController({
       type: "lookup",
       state: { type: "loading", expression, selection: range }
     });
-    try {
-      const result = await client.lookup(expression);
+    const reply = await fetchLookup(expression);
 
-      if (request !== lookupGeneration) return;
-      poll();
-      if (request !== lookupGeneration) return;
-      const candidates = result.candidates.map(({ id, text }) => ({
-        id,
-        text
-      }));
-      resultView = {
+    if (request === lookupGeneration) poll();
+    if (authGenerationAtRequest !== authGeneration) return;
+    if ("error" in reply) refreshSessionAfterLookupFailure(request);
+    if (request !== lookupGeneration) return;
+    if ("error" in reply) {
+      send({
+        type: "lookup",
+        state: {
+          type: "error",
+          message: failureMessage(reply.error, "Lookup failed."),
+          expression,
+          selection: range
+        }
+      });
+      return;
+    }
+    const { result } = reply;
+    const candidates = result.candidates.map(({ id, text }) => ({ id, text }));
+    currentResult = {
+      view: {
         type: "result",
         lookupId: request,
         expression,
@@ -298,22 +329,10 @@ export function createOverlayController({
         selection: range,
         transcription: result.transcription,
         candidates
-      };
-      resultSet = destination();
-      postResult();
-    } catch (error) {
-      if (request !== lookupGeneration) return;
-      postSession();
-      send({
-        type: "lookup",
-        state: {
-          type: "error",
-          message: failureMessage(error, "Lookup failed."),
-          expression,
-          selection: range
-        }
-      });
-    }
+      },
+      wordSetId: destination()
+    };
+    postResult();
   }
 
   async function lookup({
@@ -330,7 +349,7 @@ export function createOverlayController({
     if (!selection) {
       if (end <= cue.text.length && end - start > maxLookupLength) {
         lookupGeneration += 1;
-        resultView = undefined;
+        currentResult = undefined;
         send({
           type: "lookup",
           state: {
@@ -350,9 +369,17 @@ export function createOverlayController({
     states: typeof saveStates,
     entry: VocabularyEntry
   ) {
+    const previous = states.get(key);
     states.set(key, { state: "saving" });
     savePending = true;
-    postResult();
+    try {
+      postResult();
+    } catch (error) {
+      savePending = false;
+      if (previous) states.set(key, previous);
+      else states.delete(key);
+      throw error;
+    }
     let saved: SaveResult;
     try {
       saved = await client.add(entry);
@@ -372,18 +399,16 @@ export function createOverlayController({
   }: Extract<OverlayMessage, { type: "save-translation" }>) {
     if (!canPoll() || savePending) return;
     poll();
-    const result = resultView;
-
-    if (result?.lookupId !== lookupId) return;
-    const candidate = result.candidates.find(({ id }) => id === candidateId);
-    const set = resultSet;
+    if (currentResult?.view.lookupId !== lookupId) return;
+    const { view, wordSetId: set } = currentResult;
+    const candidate = view.candidates.find(({ id }) => id === candidateId);
 
     if (set !== destination()) {
       clearLookup();
       return;
     }
     if (!candidate || set === undefined) return;
-    const key = saveKey(set, result.expression, candidate.text);
+    const key = saveKey(set, view.expression, candidate.text);
     const states = saveStates;
     const previous = states.get(key);
 
@@ -398,7 +423,7 @@ export function createOverlayController({
       return;
     }
     await persistTranslation(key, states, {
-      expression: result.expression,
+      expression: view.expression,
       translation: candidate.text,
       wordSetId: set
     });
@@ -440,7 +465,9 @@ export function createOverlayController({
 
   function overlayFailed() {
     readiness = "unloaded";
-    setEnabled(false);
+    // A post can fail after disabling but before clearing the cue and restoring visibility.
+    if (enabled) setEnabled(false);
+    else clearCue();
     onOverlayFailed();
   }
 

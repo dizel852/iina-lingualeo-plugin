@@ -239,6 +239,162 @@ test.each([false, true])(
   }
 );
 
+test.each(["seek completion", "disabling via preferences"])(
+  "a post failure during %s restores native subtitles and allows a fresh overlay",
+  async function restoresOverlayAfterPostFailure(trigger) {
+    vi.useFakeTimers();
+    let text = "First cue";
+    let visible = true;
+    const preferences = new Map([
+      ["enabled", true],
+      ["replacePrimary", true]
+    ]);
+    const overlay = {
+      loadFile: vi.fn(),
+      show: vi.fn(),
+      hide: vi.fn(),
+      setClickable: vi.fn(),
+      postMessage: vi.fn(),
+      onMessage: on
+    };
+    const set = vi.fn((key: string, value: boolean) => {
+      if (key === "sub-visibility") visible = value;
+    });
+    const resume = vi.fn();
+    vi.stubGlobal("iina", {
+      overlay,
+      input: { onKeyDown: vi.fn() },
+      mpv: {
+        getString: (key: string) =>
+          key === "sid" ? "1" : key === "sub-text" ? text : null,
+        getFlag: (key: string) =>
+          key === "pause" || (key === "sub-visibility" && visible),
+        set
+      },
+      core: { window: { loaded: true }, status: { idle: false }, resume },
+      event: { on },
+      preferences: {
+        get: (key: string) => preferences.get(key),
+        set: (key: string, value: boolean) => preferences.set(key, value),
+        sync: vi.fn()
+      },
+      menu: { item: () => ({ selected: false }), addItem: vi.fn() },
+      console: { log: vi.fn() }
+    });
+    function postedCue() {
+      const message = decodeMainMessage(overlay.postMessage.mock.lastCall?.[1]);
+
+      if (message?.type !== "cue" || !message.cue)
+        throw new Error("Expected a subtitle cue.");
+      return message.cue;
+    }
+
+    await import("../../src/main/index");
+    emit("iina.plugin-overlay-loaded");
+    emit("phase2-overlay", { type: "ready" });
+    const originalCue = postedCue();
+    emit("phase2-overlay", { type: "rendered", cueId: originalCue.id });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(visible).toBe(false);
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(true);
+    expect(vi.getTimerCount()).toBe(1);
+
+    const seeking = trigger === "seek completion";
+
+    if (seeking) emit("mpv.seek");
+    else preferences.set("enabled", false);
+    text = "Next cue";
+    overlay.postMessage.mockImplementationOnce(() => {
+      throw new Error("Could not publish the overlay update.");
+    });
+    emit(seeking ? "mpv.playback-restart" : "iina.window-main.changed", true);
+    const failed = decodeMainMessage(overlay.postMessage.mock.lastCall?.[1]);
+    expect(failed).toMatchObject(
+      seeking
+        ? { type: "cue", cue: { text: "Next cue" } }
+        : { type: "lookup", state: { type: "idle" } }
+    );
+    const staleCueId = failed?.type === "cue" ? failed.cue?.id : originalCue.id;
+    expect(preferences.get("enabled")).toBe(false);
+    expect(overlay.hide).toHaveBeenCalledOnce();
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(false);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(visible).toBe(true);
+    expect(set.mock.calls).toEqual([
+      ["sub-visibility", false],
+      ["sub-visibility", true]
+    ]);
+    expect(resume).not.toHaveBeenCalled();
+
+    preferences.set("enabled", true);
+    emit("iina.window-main.changed", true);
+    emit("iina.plugin-overlay-loaded");
+    emit("phase2-overlay", { type: "ready" });
+    const reloadedCue = postedCue();
+    expect(reloadedCue.text).toBe("Next cue");
+    expect(reloadedCue.id).not.toBe(staleCueId);
+    emit("phase2-overlay", { type: "rendered", cueId: staleCueId });
+    expect(visible).toBe(true);
+    emit("phase2-overlay", { type: "rendered", cueId: reloadedCue.id });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(visible).toBe(false);
+    expect(overlay.setClickable).toHaveBeenLastCalledWith(true);
+    expect(vi.getTimerCount()).toBe(1);
+  }
+);
+
+test("a cue post failure on file load leaves user-hidden primary subtitles alone", async () => {
+  vi.useFakeTimers();
+  const overlay = {
+    loadFile: vi.fn(),
+    show: vi.fn(),
+    hide: vi.fn(),
+    setClickable: vi.fn(),
+    postMessage: vi.fn(),
+    onMessage: on
+  };
+  const set = vi.fn();
+  const getPreference = vi.fn(
+    (key: string) => key === "enabled" || key === "replacePrimary"
+  );
+  const setPreference = vi.fn();
+  vi.stubGlobal("iina", {
+    overlay,
+    input: { onKeyDown: vi.fn() },
+    mpv: {
+      getString: (key: string) => (key === "sid" ? "1" : null),
+      getFlag: () => false,
+      set
+    },
+    core: { window: { loaded: true }, status: { idle: false } },
+    event: { on },
+    preferences: { get: getPreference, set: setPreference, sync: vi.fn() },
+    menu: { item: () => ({ selected: false }), addItem: vi.fn() },
+    console: { log: vi.fn() }
+  });
+  await import("../../src/main/index");
+  emit("iina.plugin-overlay-loaded");
+  emit("phase2-overlay", { type: "ready" });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(vi.getTimerCount()).toBe(1);
+  overlay.postMessage.mockImplementation((_name, payload) => {
+    if (decodeMainMessage(payload)?.type === "cue")
+      throw new Error("Could not publish the cleared cue.");
+  });
+  getPreference.mockClear();
+  emit("iina.file-loaded");
+  expect(decodeMainMessage(overlay.postMessage.mock.lastCall?.[1])).toEqual({
+    type: "cue",
+    cue: null
+  });
+  expect(set).not.toHaveBeenCalled();
+  expect(setPreference).toHaveBeenCalledExactlyOnceWith("enabled", false);
+  expect(getPreference).not.toHaveBeenCalled();
+  expect(overlay.hide).toHaveBeenCalledOnce();
+  expect(overlay.setClickable).toHaveBeenLastCalledWith(false);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 test("V hides the overlay-owned primary without flashing native subtitles and the next V brings it back", async () => {
   vi.useFakeTimers();
   let visible = true;
