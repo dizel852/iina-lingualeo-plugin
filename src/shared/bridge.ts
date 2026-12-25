@@ -1,4 +1,4 @@
-import type { SubtitleCue } from "../domain/subtitle";
+import { maxCueLength, type SubtitleCue } from "../domain/subtitle";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
@@ -85,7 +85,7 @@ function isCueRange(value: unknown): value is CueRange {
     Number.isInteger(end) &&
     start >= 0 &&
     end > start &&
-    end <= 8192
+    end <= maxCueLength
   );
 }
 

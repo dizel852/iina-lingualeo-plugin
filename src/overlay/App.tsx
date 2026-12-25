@@ -8,7 +8,11 @@ import {
   useRef,
   useState
 } from "react";
-import { type SubtitleCue, subtitleWords } from "../domain/subtitle";
+import {
+  type SubtitleCue,
+  subtitleWords,
+  trimmedCueBounds
+} from "../domain/subtitle";
 import type {
   CandidateSave,
   CueRange,
@@ -81,11 +85,7 @@ function SubtitleWords({
     const last = Math.max(from, to);
 
     if (first === 0 && last === words.length - 1 && first !== last)
-      return {
-        cueId: cue.id,
-        start: cue.text.length - cue.text.trimStart().length,
-        end: cue.text.trimEnd().length
-      };
+      return { cueId: cue.id, ...trimmedCueBounds(cue.text) };
     const start = words[first]?.start;
     const end = words[last]?.end;
 

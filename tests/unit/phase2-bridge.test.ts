@@ -6,7 +6,8 @@ import { createOverlayController } from "../../src/main/overlay-controller";
 import {
   decodeMainMessage,
   encodeMainMessage,
-  type MainMessage
+  type MainMessage,
+  parseOverlayMessage
 } from "../../src/shared/bridge";
 
 function actualCue(messages: [MainMessage][]) {
@@ -127,6 +128,67 @@ test("the Swift-to-WebView envelope carries only safe template-literal character
       encoded: encodeURIComponent('{"type":"cue","cue":{"id":"1","text":42}}')
     })
   ).toBeUndefined();
+});
+
+test("the bridge accepts an end offset of 8192 but rejects 8193", () => {
+  const message = {
+    type: "select-expression",
+    cueId: "1",
+    start: 8190,
+    end: 8192
+  };
+
+  expect(parseOverlayMessage(message)).toEqual(message);
+  expect(parseOverlayMessage({ ...message, end: 8193 })).toBeUndefined();
+});
+
+test.each([
+  [-1, 1],
+  [0, 1.5],
+  [2, 1],
+  [1, 1],
+  [0, "1"]
+])("the bridge rejects malformed offsets (%s, %s)", (start, end) => {
+  expect(
+    parseOverlayMessage({ type: "select-expression", cueId: "1", start, end })
+  ).toBeUndefined();
+});
+
+test("a cue is interactive at 8192 UTF-16 code units but not at 8193", async () => {
+  const { controller, send, session, lookup, useCue } = setup();
+  const text = `${" ".repeat(8190)}𐐀`;
+  useCue(text);
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  expect(cue?.text).toBe(text);
+  await controller.receive(select(cue, 8190, 8192));
+  expect(lookup).toHaveBeenCalledExactlyOnceWith("𐐀");
+
+  useCue(`${text}!`);
+  controller.poll();
+  expect(send).toHaveBeenLastCalledWith({ type: "cue", cue: null });
+});
+
+test("only a valid range on the current cue can look up a word without its punctuation", async () => {
+  const { controller, send, session, lookup, useCue } = setup();
+  useCue("“𐐀!”");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  session.mockReturnValue("signed-in");
+  await controller.receive({ type: "ready" });
+  const cue = actualCue(send.mock.calls);
+  const beyondCue = select(cue, 1, 6);
+  expect(parseOverlayMessage(beyondCue)).toEqual(beyondCue);
+  await controller.receive(beyondCue);
+  await controller.receive(select(cue, 1, 2.5));
+  await controller.receive(select(cue, 1, 2));
+  expect(lookup).not.toHaveBeenCalled();
+
+  await controller.receive(select(cue, 1, 3));
+  expect(lookup).toHaveBeenCalledExactlyOnceWith("𐐀");
 });
 
 test("only a ready, enabled player emits changed primary cues; stale and arbitrary input cannot trigger lookup", async () => {
@@ -398,7 +460,58 @@ test.each(["unchanged", "replaced", "switched away and back"])(
   }
 );
 
-test("only the chosen current candidate can save; duplicate clicks and unknown outcomes are blocked", async () => {
+test("a failed save progress publish sends no write and a fresh selection can save after reopening", async () => {
+  const { controller, session, useCue, send, add, wordSetId } = setup("live");
+  useCue("How are you?");
+  wordSetId.mockReturnValue(42);
+  session.mockReturnValue("signed-in");
+  controller.setEnabled(true);
+  controller.mediaLoaded();
+  await controller.receive({ type: "ready" });
+
+  async function selectAndChooseTranslation() {
+    await controller.receive(select(actualCue(send.mock.calls), 0, 12));
+    const result = send.mock.lastCall?.[0];
+
+    if (result?.type !== "lookup" || result.state.type !== "result")
+      throw Error("missing live result");
+    return {
+      type: "save-translation",
+      lookupId: result.state.lookupId,
+      candidateId: "1"
+    };
+  }
+
+  const initialChoice = await selectAndChooseTranslation();
+  send.mockImplementationOnce(() => {
+    throw Error("WebView unavailable");
+  });
+  // The IINA message listener sends rejected handlers through overlay fallback.
+  await controller.receive(initialChoice).catch(controller.overlayFailed);
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    type: "lookup",
+    state: { candidates: [{ save: { state: "saving" } }] }
+  });
+  expect(add).not.toHaveBeenCalled();
+
+  send.mockClear();
+  controller.setEnabled(true);
+  controller.overlayLoaded();
+  await controller.receive({ type: "ready" });
+  const freshChoice = await selectAndChooseTranslation();
+  await controller.receive(freshChoice);
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "How are you?",
+    translation: "fixture",
+    wordSetId: 42
+  });
+  expect(send.mock.lastCall?.[0]).toMatchObject({
+    type: "lookup",
+    state: { candidates: [{ save: { state: "saved" } }] }
+  });
+});
+
+test.each(["unknown", "throws"])("saves only once (%s)", async (outcome) => {
   const { controller, session, useCue, send, add } = setup();
   useCue("How are you?");
   controller.setEnabled(true);
@@ -418,7 +531,9 @@ test("only the chosen current candidate can save; duplicate clicks and unknown o
   await controller.receive({ ...message, lookupId: message.lookupId + 1 });
   await controller.receive({ ...message, text: "forged" });
   expect(add).not.toHaveBeenCalled();
-  add.mockResolvedValueOnce({ state: "unknown", reason: "timeout" });
+  if (outcome === "unknown")
+    add.mockResolvedValueOnce({ state: "unknown", reason: "timeout" });
+  else add.mockRejectedValueOnce(new Error("Provider unavailable"));
   await Promise.all([controller.receive(message), controller.receive(message)]);
   await controller.receive(message);
   expect(add).toHaveBeenCalledExactlyOnceWith({
@@ -431,14 +546,17 @@ test("only the chosen current candidate can save; duplicate clicks and unknown o
     state: {
       candidates: [
         {
-          save: { state: "unknown", message: expect.stringContaining("Check") }
+          save: {
+            state: "unknown",
+            message: expect.stringContaining("Check")
+          }
         }
       ]
     }
   });
 });
 
-test("live save requires a configured destination and a late reply cannot reopen a dismissed popup", async () => {
+test("a live save requires a destination, stays exclusive across reload, and cannot reopen a dismissed popup", async () => {
   const { controller, session, useCue, send, add, wordSetId } = setup("live");
   useCue("How are you?");
   controller.setEnabled(true);
@@ -470,15 +588,40 @@ test("live save requires a configured destination and a late reply cannot reopen
         resolve = done;
       })
   );
-  const pending = controller.receive({
+  const choice = {
     type: "save-translation",
     lookupId: result.state.lookupId,
     candidateId: "1"
-  });
+  };
+  const pending = controller.receive(choice);
   expect(send.mock.lastCall?.[0]).toMatchObject({
     type: "lookup",
     state: { candidates: [{ save: { state: "saving" } }] }
   });
+
+  send.mockClear();
+  controller.overlayLoaded();
+  await controller.receive({ type: "ready" });
+  const reloadedCue = actualCue(send.mock.calls);
+  await controller.receive(select(reloadedCue, 0, 3));
+  const reloadedResult = send.mock.lastCall?.[0];
+
+  if (
+    reloadedResult?.type !== "lookup" ||
+    reloadedResult.state.type !== "result"
+  )
+    throw Error("missing reloaded result");
+  expect(reloadedResult.state).toMatchObject({
+    expression: "How",
+    saving: true
+  });
+  await controller.receive(choice);
+  await controller.receive({
+    ...choice,
+    lookupId: reloadedResult.state.lookupId
+  });
+  expect(add).toHaveBeenCalledTimes(1);
+
   await controller.receive({ type: "close-lookup" });
   resolve?.({ state: "confirmed" });
   await pending;
@@ -491,7 +634,7 @@ test("live save requires a configured destination and a late reply cannot reopen
     translation: "fixture",
     wordSetId: 42
   });
-  await controller.receive(select(cue, 0, 12));
+  await controller.receive(select(reloadedCue, 0, 12));
   expect(send.mock.lastCall?.[0]).toMatchObject({
     type: "lookup",
     state: { candidates: [{ save: { state: "saved" } }] }

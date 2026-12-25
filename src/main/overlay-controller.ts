@@ -1,4 +1,5 @@
 import {
+  maxCueLength,
   maxLookupLength,
   type SubtitleCue,
   selectExpression,
@@ -87,7 +88,7 @@ function sameSample(
 }
 
 function hasSubtitleWords(text: string) {
-  return text.length <= 8192 && subtitleWords(text).length > 0;
+  return text.length <= maxCueLength && subtitleWords(text).length > 0;
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
@@ -359,9 +360,17 @@ export function createOverlayController({
     states: typeof saveStates,
     entry: VocabularyEntry
   ) {
+    const previous = states.get(key);
     states.set(key, { state: "saving" });
     savePending = true;
-    postResult();
+    try {
+      postResult();
+    } catch (error) {
+      savePending = false;
+      if (previous) states.set(key, previous);
+      else states.delete(key);
+      throw error;
+    }
     let saved: SaveResult;
     try {
       saved = await client.add(entry);
@@ -449,7 +458,9 @@ export function createOverlayController({
 
   function overlayFailed() {
     readiness = "unloaded";
-    setEnabled(false);
+    // A post can fail after disabling but before clearing the cue and restoring visibility.
+    if (enabled) setEnabled(false);
+    else clearCue();
     onOverlayFailed();
   }
 
