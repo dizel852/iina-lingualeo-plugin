@@ -428,7 +428,10 @@ export function createOverlayController({
     }
   }
 
-  async function requestLookup(selection: Selection) {
+  async function requestLookup(
+    selection: Selection,
+    source: "selection" | "sign-in"
+  ) {
     const lookupId = ++lookupGeneration;
     const authGenerationAtRequest = authGeneration;
     const pendingKeyAtLookup = pendingSaveKey;
@@ -437,7 +440,6 @@ export function createOverlayController({
 
     currentResult = undefined;
     pendingSignInLookup = undefined;
-    if (pauseOnLookup()) playback.beginLookup();
     if (client.session() !== "signed-in") {
       postSession();
       offerSignIn(selection);
@@ -453,14 +455,10 @@ export function createOverlayController({
     if (authGenerationAtRequest !== authGeneration) return;
     if ("error" in reply) refreshSessionAfterLookupFailure(lookupId);
     if (lookupId !== lookupGeneration) return;
-    if ("error" in reply) publishLookupFailure(selection, reply.error);
-    else
-      publishLookupResult(
-        lookupId,
-        selection,
-        reply.result,
-        pendingKeyAtLookup
-      );
+    // Unlike an explicit lookup, the sign-in continuation is tied to the live cue.
+    if (source === "sign-in" && cue?.id !== cueId) return clearLookup();
+    if ("error" in reply) return publishLookupFailure(selection, reply.error);
+    publishLookupResult(lookupId, selection, reply.result, pendingKeyAtLookup);
   }
 
   async function finishSignIn(selection: Selection, failure?: string) {
@@ -468,7 +466,8 @@ export function createOverlayController({
     postSession();
     poll();
     if (client.session() === "signed-in") {
-      if (selection === pendingSignInLookup) await requestLookup(selection);
+      if (selection === pendingSignInLookup)
+        await requestLookup(selection, "sign-in");
       else if (pendingSignInLookup) clearLookup();
     } else if (failure && selection === pendingSignInLookup) {
       offerSignIn(selection, failure);
@@ -522,7 +521,8 @@ export function createOverlayController({
       }
       return;
     }
-    await requestLookup(selection);
+    if (pauseOnLookup()) playback.beginLookup();
+    await requestLookup(selection, "selection");
   }
 
   async function persistTranslation(

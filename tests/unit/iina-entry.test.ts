@@ -529,6 +529,10 @@ async function startAccountOverlay() {
   const post = vi.fn();
   const osd = vi.fn();
   let subtitle = "How are you?";
+  let paused = false;
+  const pause = vi.fn(() => {
+    paused = true;
+  });
   const addItem =
     vi.fn<
       (item: { title: string; enabled: boolean; action: () => void }) => void
@@ -548,17 +552,22 @@ async function startAccountOverlay() {
     mpv: {
       getString: (key: string) =>
         key === "sid" ? "1" : key === "sub-text" ? subtitle : undefined,
-      getFlag: (key: string) => key === "sub-visibility",
+      getFlag: (key: string) =>
+        key === "pause" ? paused : key === "sub-visibility",
       set: vi.fn()
     },
     core: {
       window: { loaded: true },
       status: { idle: false },
-      pause: vi.fn(),
-      resume: vi.fn(),
+      pause,
+      resume: () => {
+        paused = false;
+      },
       osd
     },
-    preferences: { get: (key: string) => key === "enabled" },
+    preferences: {
+      get: (key: string) => key === "enabled" || key === "pauseOnLookup"
+    },
     event: { on },
     console: { log },
     menu: {
@@ -587,15 +596,23 @@ async function startAccountOverlay() {
   )[0];
 
   if (!cue) throw new Error("Expected an interactive cue.");
+  const accountItem = addItem.mock.calls.find(
+    ([item]) => item.title === "Sign out of LinguaLeo plugin"
+  )?.[0];
+
+  if (!accountItem) throw new Error("Expected a Plugin menu account item.");
   return {
     loginWindow,
     log,
     post,
     messages,
     osd,
-    accountItem: addItem.mock.calls.find(
-      ([item]) => item.title === "Sign out of LinguaLeo plugin"
-    )?.[0],
+    accountItem,
+    pause,
+    resumePlayback() {
+      paused = false;
+      emit("mpv.pause.changed", false);
+    },
     setSubtitle(text: string) {
       subtitle = text;
     },
@@ -615,7 +632,6 @@ async function signInForReadOnlyLookup() {
     accountItem,
     osd
   } = await startAccountOverlay();
-  if (!accountItem) throw new Error("Expected a Plugin menu sign-out item.");
   expect(accountItem.enabled).toBe(false);
   post
     .mockResolvedValueOnce(nativeReply(fixtures.login))
@@ -731,6 +747,53 @@ test.each(["cue changes", "popup is dismissed", "selection changes"])(
   }
 );
 
+test("the lookup resumed by sign-in respects Play and discards its reply if the cue moves on", async () => {
+  const {
+    loginWindow,
+    messages,
+    pause,
+    post,
+    resumePlayback,
+    selection,
+    setSubtitle,
+    signIn
+  } = await startAccountOverlay();
+  let finishLookup: (() => void) | undefined;
+  const pending = new Promise((resolve) => {
+    finishLookup = () => resolve(nativeReply(fixtures.lookup));
+  });
+  post
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockReturnValueOnce(pending);
+  emit("phase2-overlay", selection);
+  expect(pause).toHaveBeenCalledOnce();
+  emit("phase2-overlay", signIn);
+  resumePlayback();
+  emit(loginInput, {
+    type: "submit",
+    id: readyLoginWindow(loginWindow),
+    ...credentials
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(2);
+  expect(pause).toHaveBeenCalledOnce();
+
+  setSubtitle("New subtitle");
+  finishLookup?.();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(
+    messages()
+      .filter((message) => message.type === "lookup")
+      .at(-1)
+  ).toEqual({ type: "lookup", state: { type: "idle" } });
+  expect(messages()).not.toContainEqual(
+    expect.objectContaining({
+      type: "lookup",
+      state: expect.objectContaining({ type: "result" })
+    })
+  );
+});
+
 test("failed sign-in keeps the current selection available to retry", async () => {
   const { loginWindow, messages, post, selection, signIn } =
     await startAccountOverlay();
@@ -771,7 +834,6 @@ test("failed sign-in keeps the current selection available to retry", async () =
 test("canceling pending sign-in from the Plugin menu discards a late login reply", async () => {
   const { accountItem, loginWindow, messages, osd, post, selection, signIn } =
     await startAccountOverlay();
-  if (!accountItem) throw new Error("Expected a Plugin menu account item.");
   let finishLogin: (() => void) | undefined;
   const pending = new Promise((resolve) => {
     finishLogin = () => resolve(nativeReply(fixtures.login));
@@ -814,18 +876,17 @@ test("opening the Plugin menu reflects session expiry without a lookup", async (
     ...credentials
   });
   await vi.advanceTimersByTimeAsync(0);
-  expect(accountItem?.enabled).toBe(true);
+  expect(accountItem.enabled).toBe(true);
 
   vi.setSystemTime(fixtures.login.expiredAt * 1000);
   emit("iina.menu-update");
-  expect(accountItem?.enabled).toBe(false);
+  expect(accountItem.enabled).toBe(false);
   expect(post).toHaveBeenCalledTimes(2);
 });
 
 async function reSignInWhileLookupIsPending() {
   const { loginWindow, post, messages, selection, signIn, accountItem } =
     await startAccountOverlay();
-  if (!accountItem) throw new Error("Expected a Plugin menu sign-out item.");
   let finishStaleLookup: (() => void) | undefined;
   const staleLookup = new Promise((resolve) => {
     finishStaleLookup = () => resolve({ statusCode: 401, text: "" });

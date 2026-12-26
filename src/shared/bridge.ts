@@ -192,16 +192,6 @@ function isLookup(value: unknown): value is LookupView {
   switch (value.type) {
     case "idle":
       return true;
-    case "loading":
-      return (
-        typeof value.expression === "string" && isCueRange(value.selection)
-      );
-    case "sign-in-required":
-      return (
-        typeof value.expression === "string" &&
-        isCueRange(value.selection) &&
-        typeof value.message === "string"
-      );
     case "error":
       return (
         typeof value.message === "string" &&
@@ -210,12 +200,15 @@ function isLookup(value: unknown): value is LookupView {
         (value.selection === undefined || isCueRange(value.selection))
       );
   }
+  if (typeof value.expression !== "string" || !isCueRange(value.selection))
+    return false;
+  if (value.type === "loading") return true;
+  if (value.type === "sign-in-required")
+    return typeof value.message === "string";
   return (
     value.type === "result" &&
     typeof value.lookupId === "number" &&
     typeof value.context === "string" &&
-    typeof value.expression === "string" &&
-    isCueRange(value.selection) &&
     (value.saveUnavailable === undefined || value.saveUnavailable === true) &&
     (value.saving === undefined || value.saving === true) &&
     (value.completedCandidateId === undefined ||
