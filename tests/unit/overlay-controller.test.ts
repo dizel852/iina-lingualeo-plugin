@@ -654,6 +654,53 @@ test.each(["rejected", "unknown"] as const)(
   }
 );
 
+test("keeps usage examples on their own lookup rows without sending them on save", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("Hello there!");
+  wordSetId.mockReturnValue(42);
+  lookup.mockResolvedValueOnce({
+    candidates: [
+      { id: "0", text: "first", usageExample: "She said, ‘Hello!’" },
+      { id: "1", text: "first", usageExample: "He replied, ‘hello.’" },
+      { id: "2", text: "second" },
+      { id: "3", text: "third", usageExample: "Say hello.", inVocabulary: true }
+    ]
+  });
+  await controller.receive(select(cue, 0, 5));
+  const result = lookupUpdates(send).at(-1);
+
+  if (result?.type !== "result") throw Error("missing lookup result");
+  expect(result.context).toBe("Hello there!");
+  expect(result.candidates).toEqual([
+    { id: "0", text: "first", usageExample: "She said, ‘Hello!’" },
+    { id: "1", text: "first", usageExample: "He replied, ‘hello.’" },
+    { id: "2", text: "second" },
+    { id: "3", text: "third", usageExample: "Say hello.", inVocabulary: true }
+  ]);
+
+  await controller.receive({
+    type: "save-translation",
+    lookupId: result.lookupId,
+    candidateId: "1"
+  });
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "Hello",
+    translation: "first",
+    wordSetId: 42
+  });
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [
+      {
+        id: "1",
+        usageExample: "He replied, ‘hello.’",
+        save: { state: "saved" }
+      },
+      { id: "2" },
+      { id: "3", usageExample: "Say hello.", inVocabulary: true }
+    ]
+  });
+});
+
 test("reopening a lookup shows one saved row when a fresh response repeats the translation", async () => {
   const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("Hello");

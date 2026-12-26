@@ -58,6 +58,7 @@ export type LookupView =
       candidates: readonly {
         id: string;
         text: string;
+        usageExample?: string;
         inVocabulary?: true;
         save?: CandidateSave;
       }[];
@@ -186,6 +187,8 @@ function isLookup(value: unknown): value is LookupView {
         record(row) &&
         typeof row.id === "string" &&
         typeof row.text === "string" &&
+        (row.usageExample === undefined ||
+          typeof row.usageExample === "string") &&
         (row.inVocabulary === undefined || row.inVocabulary === true) &&
         (row.save === undefined || isCandidateSave(row.save))
     )

@@ -119,11 +119,12 @@ function buildLookupResult(
 ): ResultView {
   const candidates: ResultView["candidates"][number][] = [];
 
-  for (const { id, text } of result.candidates) {
+  for (const { id, text, usageExample } of result.candidates) {
     const memberId = membership.get(text);
+    const row = { id, text, ...(usageExample && { usageExample }) };
 
-    if (typeof memberId !== "string") candidates.push({ id, text });
-    else if (id === memberId) candidates.push({ id, text, inVocabulary: true });
+    if (typeof memberId !== "string") candidates.push(row);
+    else if (id === memberId) candidates.push({ ...row, inVocabulary: true });
   }
   return {
     type: "result",
