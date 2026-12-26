@@ -160,7 +160,8 @@ button:focus-visible {
   gap: 1rem;
   align-items: center;
   width: 100%;
-  padding: 0.3rem 0.2rem;
+  padding-block: 0.3rem;
+  padding-inline: 0.2rem 0.65rem;
   border: 0;
   border-radius: 10px;
   background: transparent;
