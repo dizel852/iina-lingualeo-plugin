@@ -134,6 +134,9 @@ function buildLookupResult(
     context,
     selection: { cueId, ...offsets },
     transcription: result.transcription,
+    ...(result.pronunciationUrl
+      ? { pronunciationUrl: result.pronunciationUrl }
+      : {}),
     candidates
   };
 }
