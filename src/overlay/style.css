@@ -115,7 +115,7 @@ button:focus-visible {
   flex-direction: column;
   box-sizing: border-box;
   width: max-content;
-  min-width: min(17rem, calc(100vw - 24px));
+  min-width: min(21.43rem, calc(100vw - 24px));
   max-width: min(30rem, calc(100vw - 24px));
   padding: min(1.1rem, 5vh) min(1.25rem, 5vw);
   overflow: auto;
@@ -280,8 +280,8 @@ button:focus-visible {
   box-sizing: border-box;
   display: grid;
   place-items: center;
-  width: 1.85rem;
-  height: 1.85rem;
+  width: 1.3rem;
+  height: 1.3rem;
   border: 1px solid currentColor;
   border-radius: 50%;
   color: #93979d;
