@@ -768,6 +768,60 @@ test("failed sign-in keeps the current selection available to retry", async () =
   });
 });
 
+test("canceling pending sign-in from the Plugin menu discards a late login reply", async () => {
+  const { accountItem, loginWindow, messages, osd, post, selection, signIn } =
+    await startAccountOverlay();
+  if (!accountItem) throw new Error("Expected a Plugin menu account item.");
+  let finishLogin: (() => void) | undefined;
+  const pending = new Promise((resolve) => {
+    finishLogin = () => resolve(nativeReply(fixtures.login));
+  });
+  post.mockReturnValueOnce(pending);
+  emit("phase2-overlay", selection);
+  emit("phase2-overlay", signIn);
+  emit(loginInput, {
+    type: "submit",
+    id: readyLoginWindow(loginWindow),
+    ...credentials
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(1);
+
+  accountItem.action();
+  finishLogin?.();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(osd).not.toHaveBeenCalled();
+  expect(messages().at(-1)).toEqual({ type: "session", state: "signed-out" });
+  emit("phase2-overlay", selection);
+  expect(messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: { type: "sign-in-required" }
+  });
+});
+
+test("opening the Plugin menu reflects session expiry without a lookup", async () => {
+  const { accountItem, loginWindow, post, selection, signIn } =
+    await startAccountOverlay();
+  post
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+  emit("phase2-overlay", selection);
+  emit("phase2-overlay", signIn);
+  emit(loginInput, {
+    type: "submit",
+    id: readyLoginWindow(loginWindow),
+    ...credentials
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(accountItem?.enabled).toBe(true);
+
+  vi.setSystemTime(fixtures.login.expiredAt * 1000);
+  emit("iina.menu-update");
+  expect(accountItem?.enabled).toBe(false);
+  expect(post).toHaveBeenCalledTimes(2);
+});
+
 async function reSignInWhileLookupIsPending() {
   const { loginWindow, post, messages, selection, signIn, accountItem } =
     await startAccountOverlay();

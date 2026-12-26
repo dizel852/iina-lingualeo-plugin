@@ -11,6 +11,15 @@ import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
 
+declare global {
+  namespace IINA.API {
+    interface Event {
+      // IINA 1.5.2 emits this before rebuilding the Plugin menu.
+      on(event: "iina.menu-update", callback: () => void): string;
+    }
+  }
+}
+
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
 const transport = createIinaTransport(iina.http, {
   allowSave: true,
@@ -114,10 +123,12 @@ function updateAccountMenu(state: SessionState) {
   accountItem.enabled = state !== "signed-out";
 }
 
-function handleWindowMainChanged(main: boolean) {
-  if (!main) return;
-  readPreference();
+function refreshAccountMenu() {
   updateAccountMenu(controller.sessionState());
+}
+
+function handleWindowMainChanged(main: boolean) {
+  if (main) readPreference();
 }
 
 function endAccountSession() {
@@ -208,6 +219,7 @@ let consumedPrimaryToggle = false;
 input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
 
 event.on("iina.window-loaded", withOverlayFallback(handleWindowLoaded));
+event.on("iina.menu-update", refreshAccountMenu);
 event.on(
   "iina.window-main.changed",
   withOverlayFallback(handleWindowMainChanged)
