@@ -480,6 +480,9 @@ function TranslationList({
           ) : null
         )}
       </ul>
+      <p id={feedbackId} className="save-feedback" role="status">
+        {feedback}
+      </p>
       {!customFinished && (editing || signedIn) && (
         <div className="custom-translation">
           {editing ? (
@@ -541,9 +544,6 @@ function TranslationList({
           )}
         </div>
       )}
-      <p id={feedbackId} className="save-feedback" role="status">
-        {feedback}
-      </p>
     </div>
   );
 }

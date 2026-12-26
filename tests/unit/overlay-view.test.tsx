@@ -212,6 +212,7 @@ test("offers the custom action below, not inside, the suggestions list", () => {
     candidates: [{ id: "0", text: "Как дела?", inVocabulary: true }]
   });
   expect(html).toMatch(/Как дела\?.*<\/ul>.*Add own translation/);
+  expect(html).toMatch(/role="status"><\/p>.*Add own translation/);
   expect(render({ ...result, candidates: [] })).toMatch(
     /<ul[^>]*><\/ul>.*Add own translation/
   );
