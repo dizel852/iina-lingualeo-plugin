@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { SubtitleCue } from "../../src/domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
-import type { LookupResult } from "../../src/lingualeo/contracts";
+import { type LookupResult, parseLookup } from "../../src/lingualeo/contracts";
 import { ApiError } from "../../src/lingualeo/transport";
 import { createOverlayController } from "../../src/main/overlay-controller";
 import {
@@ -654,7 +654,44 @@ test.each(["rejected", "unknown"] as const)(
   }
 );
 
-test("reopening a lookup shows one saved row when a fresh response repeats the translation", async () => {
+test("lookup puts vocabulary members first, then ranks each group by votes without breaking ties", async () => {
+  const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
+  lookup.mockResolvedValueOnce(
+    parseLookup({
+      status: "ok",
+      translate: [
+        { tr: "negative", votes: -1 },
+        { tr: "popular", votes: 1000 },
+        { tr: "member", votes: 2000, ut: null },
+        { tr: "member", votes: 1, ut: 1 },
+        { tr: "member", votes: 3000, ut: 1 },
+        { tr: "missing" },
+        { tr: "top member", votes: 5, ut: 1 },
+        { tr: "equally popular", votes: 1000, ut: null },
+        { tr: "fractional", votes: 2.5 },
+        { tr: "not a count", votes: true }
+      ]
+    })
+  );
+
+  await controller.receive(select(cue, 0, 5));
+
+  const result = lookupUpdates(send).at(-1);
+
+  if (result?.type !== "result") throw Error("missing lookup result");
+  expect(result.candidates).toEqual([
+    { id: "6", text: "top member", inVocabulary: true },
+    { id: "3", text: "member", inVocabulary: true },
+    { id: "1", text: "popular" },
+    { id: "7", text: "equally popular" },
+    { id: "0", text: "negative" },
+    { id: "5", text: "missing" },
+    { id: "8", text: "fractional" },
+    { id: "9", text: "not a count" }
+  ]);
+});
+
+test("reopening a lookup keeps the first saved duplicate without boosting it in the ranking", async () => {
   const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("Hello");
   wordSetId.mockReturnValue(42);
@@ -672,9 +709,9 @@ test("reopening a lookup shows one saved row when a fresh response repeats the t
   await controller.receive({ type: "close-lookup" });
   lookup.mockResolvedValueOnce({
     candidates: [
-      { id: "2", text: "fixture", imageUrl: "private image metadata" },
-      { id: "3", text: "fixture", imageUrl: "private image metadata" },
-      { id: "4", text: "another", imageUrl: "private image metadata" }
+      { id: "2", text: "fixture", votes: 1 },
+      { id: "3", text: "fixture", votes: 10 },
+      { id: "4", text: "another", votes: 5 }
     ]
   });
   await controller.receive(selection);
@@ -683,8 +720,8 @@ test("reopening a lookup shows one saved row when a fresh response repeats the t
 
   if (reopened?.type !== "result") throw Error("missing reopened lookup");
   expect(reopened.candidates).toEqual([
-    { id: "2", text: "fixture", save: { state: "saved" } },
-    { id: "4", text: "another" }
+    { id: "4", text: "another" },
+    { id: "2", text: "fixture", save: { state: "saved" } }
   ]);
 });
 

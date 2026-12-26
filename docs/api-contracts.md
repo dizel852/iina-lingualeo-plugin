@@ -22,6 +22,10 @@ The account owner observed two values for the per-translation `translate[].ut`: 
 
 On each lookup, a translation already in the vocabulary gets the same green circled checkmark and row styling as a confirmed save and cannot be saved again from the popup, even if it belongs to another word set. Screen readers announce membership, and an uncertain write still shows its warning instead of a checkmark. If rows repeat the same text, a positive membership row takes precedence and appears once. A later explicit `null` clears a local confirmed save for that expression, translation and destination unless a matching row reports `1` or the lookup started while a save for that entry was pending. Missing or unexpected values do not clear a confirmed save. A lookup never clears an uncertain write or retries it.
 
+### Popup ranking
+
+The popup puts positive vocabulary membership first, then sorts each group by `translate[].votes` from highest to lowest. The parser accepts non-negative safe integers; missing or invalid values count as zero for ranking. Ties keep response order. Ranking runs after duplicate handling and does not boost local confirmed saves. The vote format has not been verified against a live response.
+
 ## Verified behavior — Phase 1 complete
 
 The account owner reported running the local Bun probe: `/api/auth` returned HTTP 200, authenticated `gettranslates` returned valid translations, and one explicitly approved `SetWords` produced a successful operation. The new expression was then found in the official vocabulary. That write used empty strings for both `translation.ctx` and `translation.pic`; the service accepted them. This establishes that the tested session flow worked for the probe, not that every field is required or that the endpoints are a supported public API.

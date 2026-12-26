@@ -93,6 +93,7 @@ function hasSubtitleWords(text: string) {
 }
 
 type ResultView = Extract<LookupView, { type: "result" }>;
+type LookupRow = ResultView["candidates"][number];
 
 // Index by translation text: a member's row ID, null for absence, no entry for unknown.
 type VocabularyMembership = ReadonlyMap<string, string | null>;
@@ -161,7 +162,11 @@ export function createOverlayController({
   let authGeneration = 0;
   let signingIn = false;
   let currentResult:
-    | { view: ResultView; wordSetId: number | undefined }
+    | {
+        view: ResultView;
+        wordSetId: number | undefined;
+        votesById: ReadonlyMap<string, number>;
+      }
     | undefined;
   let pendingSaveKey: string | undefined;
   let saveStates = new Map<string, CandidateSave>();
@@ -325,14 +330,23 @@ export function createOverlayController({
 
   function postResult() {
     if (!currentResult) return;
-    const { view, wordSetId: set } = currentResult;
+    const { view, wordSetId: set, votesById } = currentResult;
+    const candidates =
+      set === undefined ? [...view.candidates] : lookupRows(view, set);
+
+    function compareLookupRows(left: LookupRow, right: LookupRow) {
+      if (left.inVocabulary !== right.inVocabulary)
+        return right.inVocabulary ? 1 : -1;
+      return (votesById.get(right.id) ?? 0) - (votesById.get(left.id) ?? 0);
+    }
+
     send({
       type: "lookup",
       state: {
         ...view,
         ...(set === undefined && { saveUnavailable: true }),
         ...(pendingSaveKey !== undefined && { saving: true }),
-        candidates: set === undefined ? view.candidates : lookupRows(view, set)
+        candidates: candidates.sort(compareLookupRows)
       }
     });
   }
@@ -385,7 +399,10 @@ export function createOverlayController({
       );
     currentResult = {
       view: buildLookupResult(lookupId, selection, result, membership),
-      wordSetId: set
+      wordSetId: set,
+      votesById: new Map(
+        result.candidates.map(({ id, votes }) => [id, votes ?? 0])
+      )
     };
     postResult();
   }

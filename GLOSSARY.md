@@ -9,3 +9,6 @@ Whether a translation is present in a user's LinguaLeo vocabulary, regardless of
 
 **Confirmed Save**:
 A successful save of a chosen translation to the configured word set. It records a past outcome, not current **Vocabulary Membership**.
+
+**Community Vote Count**:
+The number of LinguaLeo users who have chosen a translation. It measures popularity, not whether the translation fits the subtitle context.
