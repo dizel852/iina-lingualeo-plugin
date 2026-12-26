@@ -1,4 +1,5 @@
 import { inspect } from "node:util";
+
 import type { VocabularyEntry } from "../src/domain/vocabulary";
 import type { createLinguaLeoClient } from "../src/lingualeo/client";
 import { type LookupResult, savePayload } from "../src/lingualeo/contracts";

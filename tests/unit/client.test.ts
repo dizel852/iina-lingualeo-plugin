@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import type { VocabularyEntry } from "../../src/domain/vocabulary";
 import { createLinguaLeoClient } from "../../src/lingualeo/client";
 import { ApiError, type Transport } from "../../src/lingualeo/transport";

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+
 import { positionPopup } from "../../src/overlay/popup-position";
 
 const viewport = { width: 600, height: 400, subtitleFloor: 340 };

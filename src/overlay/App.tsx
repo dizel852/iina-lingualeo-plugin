@@ -1,9 +1,9 @@
 import {
-  Fragment,
   type ChangeEvent,
+  Fragment,
   type MouseEvent,
-  type SubmitEvent,
   type PointerEvent,
+  type SubmitEvent,
   useCallback,
   useEffect,
   useId,
@@ -11,15 +11,16 @@ import {
   useRef,
   useState
 } from "react";
+
 import {
   type SubtitleCue,
   subtitleWords,
   trimmedCueBounds
 } from "../domain/subtitle";
 import {
-  canSaveCandidate,
   type CandidateSave,
   type CueRange,
+  canSaveCandidate,
   customTranslationId,
   hasSuggestedTranslation,
   type LookupView,
@@ -27,8 +28,8 @@ import {
   type OverlayMessage,
   type SessionState
 } from "../shared/bridge";
-import { positionPopup } from "./popup-position";
 import { PronunciationButton } from "./PronunciationButton";
+import { positionPopup } from "./popup-position";
 
 interface AppProps {
   cue: SubtitleCue | null;

@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import { createBunTransport } from "../../src/lingualeo/bun-transport";
 import { endpoints } from "../../src/lingualeo/transport";
 

@@ -1,6 +1,7 @@
 import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
+
 import { createBunTransport } from "../src/lingualeo/bun-transport";
 import { createLinguaLeoClient } from "../src/lingualeo/client";
 import { endpoints } from "../src/lingualeo/transport";

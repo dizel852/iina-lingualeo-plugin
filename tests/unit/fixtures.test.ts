@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+
 import fixtures from "../fixtures/lingualeo.json";
 
 test("baseline fixtures use synthetic credentials and a matching lookup/save pair", () => {

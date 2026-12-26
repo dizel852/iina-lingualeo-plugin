@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import { createLinguaLeoClient } from "../../src/lingualeo/client";
 import type { ApiRequest } from "../../src/lingualeo/transport";
 import {
