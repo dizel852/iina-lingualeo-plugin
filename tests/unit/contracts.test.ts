@@ -16,7 +16,7 @@ test.each([
   [{ ut: {} }, undefined]
 ])(
   "parseLookup maps only numeric 1 and null for row membership: %j",
-  (fields, expected) => {
+  function checkMembership(fields, expected) {
     const { candidates } = parseLookup({
       status: "ok",
       ut: 1,

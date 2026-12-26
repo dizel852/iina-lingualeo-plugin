@@ -892,6 +892,40 @@ test("a lookup started during a save cannot erase its later confirmation", async
   });
 });
 
+test("a pending save does not prevent clearing confirmation for a different translation", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("Hello");
+  const selection = select(cue, 0, 5);
+  wordSetId.mockReturnValue(42);
+  await controller.receive(selection);
+  const initial = lookupUpdates(send).at(-1);
+
+  if (initial?.type !== "result") throw Error("missing initial lookup");
+  const choose = { type: "save-translation", candidateId: "1" };
+  await controller.receive({ ...choose, lookupId: initial.lookupId });
+  await controller.receive({ type: "close-lookup" });
+  lookup.mockResolvedValueOnce({ candidates: [{ id: "1", text: "other" }] });
+  await controller.receive(selection);
+  const other = lookupUpdates(send).at(-1);
+
+  if (other?.type !== "result") throw Error("missing second lookup");
+  const pendingSave = deferSave(add);
+  const saving = controller.receive({ ...choose, lookupId: other.lookupId });
+  await controller.receive({ type: "close-lookup" });
+  lookup.mockResolvedValueOnce({
+    candidates: [{ id: "1", text: "fixture", inVocabulary: false }]
+  });
+  await controller.receive(selection);
+  pendingSave.resolve({ state: "confirmed" });
+  await saving;
+  const reopened = lookupUpdates(send).at(-1);
+
+  if (reopened?.type !== "result") throw Error("missing reopened lookup");
+  expect(reopened.candidates).toEqual([{ id: "1", text: "fixture" }]);
+  await controller.receive({ ...choose, lookupId: reopened.lookupId });
+  expect(add).toHaveBeenCalledTimes(3);
+});
+
 test.each(["dismissal", "account change", "word-set change"] as const)(
   "a pending save leaves no stale popup after %s",
   async function finishesAfterPopupChange(change) {

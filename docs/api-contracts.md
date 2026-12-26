@@ -20,7 +20,7 @@ An unrelated captured training call sent cookies named `remember` (matching the 
 
 The account owner observed two values for the per-translation `translate[].ut`: `1` (number) means the translation is in the user's vocabulary; `null` means it is not. Missing or unexpected values leave membership unknown. This field does not identify a word set; top-level and row-level `is_user` are not used.
 
-On each lookup, the popup shows **In vocabulary** without blocking an explicit save to the configured set. If rows repeat the same text, a positive membership row takes precedence and appears once. A later explicit `null` clears a local confirmed save for that expression, translation and destination unless a matching row reports `1` or the lookup started while a save was pending. Missing or unexpected values do not clear a confirmed save. A lookup never clears an uncertain write or retries it.
+On each lookup, the popup shows **In vocabulary** without blocking an explicit save to the configured set. If rows repeat the same text, a positive membership row takes precedence and appears once. A later explicit `null` clears a local confirmed save for that expression, translation and destination unless a matching row reports `1` or the lookup started while a save for that entry was pending. Missing or unexpected values do not clear a confirmed save. A lookup never clears an uncertain write or retries it.
 
 ## Verified behavior — Phase 1 complete
 
