@@ -4,6 +4,7 @@ import {
   type PointerEvent,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState
@@ -224,12 +225,84 @@ function translationLabel(
   return membership ? `${label ?? text} — ${membership}` : label;
 }
 
+function highlightSourceExpression(example: string, expression: string) {
+  if (!expression.trim()) return example;
+  const literal = expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wordCharacter = "[\\p{L}\\p{M}\\p{N}_]";
+  const wordJoiner = "['’\\-‐‑]?";
+  const matches = example.matchAll(
+    new RegExp(
+      `(?<!${wordCharacter}${wordJoiner})${literal}(?!${wordJoiner}${wordCharacter})`,
+      "giu"
+    )
+  );
+  const parts = [];
+  let end = 0;
+
+  for (const { 0: match, index } of matches) {
+    parts.push(example.slice(end, index), <mark key={index}>{match}</mark>);
+    end = index + match.length;
+  }
+  return [...parts, example.slice(end)];
+}
+
+type LookupResultView = Extract<LookupView, { type: "result" }>;
+
+function TranslationRow({
+  candidate: { id, text, usageExample, inVocabulary, save },
+  expression,
+  saveDisabled,
+  saveTranslation
+}: {
+  candidate: LookupResultView["candidates"][number];
+  expression: string;
+  saveDisabled: boolean;
+  saveTranslation(id: string): void;
+}) {
+  const exampleId = useId();
+  const status = save?.state;
+  const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
+  const disabled = saveDisabled || !canSaveCandidate(save, inVocabulary);
+  const showIcon =
+    !disabled || appearance === "saved" || appearance === "unknown";
+  const title = save && "message" in save ? save.message : undefined;
+  const membership = inVocabulary ? "In vocabulary" : undefined;
+  const example = usageExample?.trim() ? usageExample : undefined;
+  const label = translationLabel(text, status, disabled, membership) ?? text;
+
+  return (
+    <li>
+      <button
+        type="button"
+        data-clickable
+        className="translation-row"
+        data-state={appearance}
+        disabled={disabled}
+        aria-label={label}
+        aria-describedby={example ? exampleId : undefined}
+        title={title}
+        onClick={() => saveTranslation(id)}
+      >
+        <span className="translation-copy">
+          {text}
+          {example ? (
+            <span className="usage-example" id={exampleId}>
+              {highlightSourceExpression(example, expression)}
+            </span>
+          ) : null}
+        </span>
+        {showIcon && <TranslationIcon status={appearance} />}
+      </button>
+    </li>
+  );
+}
+
 function TranslationList({
   lookup,
   signedIn,
   send
 }: {
-  lookup: Extract<LookupView, { type: "result" }>;
+  lookup: LookupResultView;
   signedIn: boolean;
   send: AppProps["send"];
 }) {
@@ -268,47 +341,20 @@ function TranslationList({
     send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
   }
 
-  function renderTranslation({
-    id,
-    text,
-    inVocabulary,
-    save
-  }: (typeof lookup.candidates)[number]) {
-    const status = save?.state;
-    const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
-    const disabled = saveDisabled || !canSaveCandidate(save, inVocabulary);
-    const title = save && "message" in save ? save.message : undefined;
-    const membership = inVocabulary ? "In vocabulary" : undefined;
-
-    return (
-      <li key={id}>
-        <button
-          type="button"
-          data-clickable
-          className="translation-row"
-          data-state={appearance}
-          disabled={disabled}
-          aria-label={translationLabel(text, status, disabled, membership)}
-          title={title}
-          onClick={() => saveTranslation(id)}
-        >
-          {text}
-          {(!disabled ||
-            appearance === "saved" ||
-            appearance === "unknown") && (
-            <TranslationIcon status={appearance} />
-          )}
-        </button>
-      </li>
-    );
-  }
-
   return (
     <div className="translation-results">
       {lookup.candidates.length ? (
         // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
         <ul className="translations" role="list">
-          {lookup.candidates.map(renderTranslation)}
+          {lookup.candidates.map((candidate) => (
+            <TranslationRow
+              key={candidate.id}
+              candidate={candidate}
+              expression={lookup.expression}
+              saveDisabled={saveDisabled}
+              saveTranslation={saveTranslation}
+            />
+          ))}
         </ul>
       ) : (
         <p role="status">No translations found.</p>

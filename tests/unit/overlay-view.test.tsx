@@ -76,9 +76,9 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   } as const;
   const html = render(lookup);
   expect(html).toContain('class="transcription">haʊ ɑː juː');
-  expect(html).toContain('aria-label="Save translation: Как дела?">Как дела?');
+  expect(html).toContain('aria-label="Save translation: Как дела?"');
   expect(html).toContain(
-    'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo">Как поживаете?'
+    'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo"'
   );
   expect(html).not.toContain("Save selected");
   for (const state of [
@@ -87,7 +87,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
     { saving: true }
   ] as const) {
     expect(render({ ...lookup, ...state })).toContain(
-      'class="translation-row" disabled="">Как дела?'
+      'class="translation-row" disabled="" aria-label="Как дела?"'
     );
   }
   const empty = render({ ...lookup, candidates: [], saveUnavailable: true });
@@ -127,6 +127,53 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   ).toContain('role="status">Как дела?: Check your vocabulary.');
 });
 
+test("shows usage examples inside their rows and highlights whole source matches", () => {
+  const html = render({
+    ...result,
+    candidates: [
+      {
+        id: "0",
+        text: "Как дела?",
+        usageExample: "<b>HOW ARE YOU</b>? how are you, how are yours?"
+      },
+      { id: "1", text: "Как вы?", usageExample: "No exact match here." },
+      { id: "2", text: "Как жизнь?", usageExample: "" },
+      { id: "3", text: "Как поживаете?", usageExample: " \n " },
+      { id: "4", text: "Как ты?" }
+    ]
+  });
+  expect(html.match(/class="usage-example"/g)).toHaveLength(2);
+  const row = html.match(
+    /<button[^>]*aria-label="Save translation: Как дела\?".*?<\/button>/s
+  )?.[0];
+
+  expect(row).toMatch(
+    /aria-describedby="([^"]+)".*?class="usage-example" id="\1"/s
+  );
+  expect(row).toContain(
+    "&lt;b&gt;<mark>HOW ARE YOU</mark>&lt;/b&gt;? <mark>how are you</mark>, how are yours?</span>"
+  );
+  expect(html).toContain(">No exact match here.</span>");
+  expect(html.match(/<mark>/g)).toHaveLength(2);
+});
+
+test.each([
+  ["run", "Run, running, brunch, run’s, and ‘run’.", ["Run", "run"]],
+  ["a+b", "A+B, aaab, and a+b.", ["A+B", "a+b"]]
+])(
+  "matches %s literally at word boundaries",
+  (expression, usageExample, highlights) => {
+    const html = render({
+      ...result,
+      expression,
+      candidates: [{ id: "0", text: "translation", usageExample }]
+    });
+    expect(
+      Array.from(html.matchAll(/<mark>(.*?)<\/mark>/g), ([, match]) => match)
+    ).toEqual(highlights);
+  }
+);
+
 test("disables vocabulary members with the saved style and preserves uncertain feedback", () => {
   const lookup = {
     ...result,
@@ -149,9 +196,9 @@ test("disables vocabulary members with the saved style and preserves uncertain f
   } as const;
   const html = render(lookup);
   expect(html).toContain(
-    'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary">Как дела?<span class="translation-icon"'
+    'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary"'
   );
-  expect(html).toContain('aria-label="Save translation: Как вы?">Как вы?');
+  expect(html).toContain('aria-label="Save translation: Как вы?"');
   expect(html).not.toContain(">In vocabulary<");
   expect(html.match(/d="m4 8 3 3 5-6"/g)).toHaveLength(2);
   expect(html).toContain('d="M8 4v5m0 3h.01"');
@@ -169,6 +216,30 @@ test("disables vocabulary members with the saved style and preserves uncertain f
   expect(unknown).toContain(
     'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary"'
   );
+});
+
+test("lookup bridge validates optional usage examples as strings", () => {
+  const message = {
+    type: "lookup",
+    state: {
+      ...result,
+      candidates: [{ id: "0", text: "Как дела?", usageExample: "How are you?" }]
+    }
+  } as const;
+  expect(decodeMainMessage(encodeMainMessage(message))).toEqual(message);
+  expect(
+    decodeMainMessage({
+      encoded: encodeURIComponent(
+        JSON.stringify({
+          ...message,
+          state: {
+            ...message.state,
+            candidates: [{ ...message.state.candidates[0], usageExample: 123 }]
+          }
+        })
+      )
+    })
+  ).toBeUndefined();
 });
 
 test("lookup bridge accepts only true or absent row vocabulary membership", () => {

@@ -203,6 +203,21 @@ button:focus-visible {
     box-shadow 150ms;
 }
 
+.usage-example {
+  display: block;
+  margin-block-start: 0.15rem;
+  color: #b9bdc4;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+}
+
+.usage-example mark {
+  background: transparent;
+  color: #fff;
+  font-weight: 500;
+}
+
 .translation-row:disabled {
   cursor: default;
 }
@@ -230,6 +245,7 @@ button:focus-visible {
 
 /* IINA checks data-clickable only on the element directly under the pointer. */
 .word > span,
+.translation-copy,
 :is(.translation-row, .close-translation) > [aria-hidden] {
   pointer-events: none;
 }
@@ -263,6 +279,7 @@ button:focus-visible {
 .translation-icon {
   box-sizing: border-box;
   display: grid;
+  align-self: start;
   place-items: center;
   width: 1.85rem;
   height: 1.85rem;
