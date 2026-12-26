@@ -74,6 +74,33 @@ body {
   background: #235bb5;
 }
 
+.word.selected {
+  position: relative;
+}
+
+/* Scale a real space to extend the highlight without shifting the subtitle. */
+.word.selected::before,
+.word.selected::after {
+  position: absolute;
+  inset-block: 0;
+  width: max-content;
+  content: " ";
+  white-space: pre;
+  background: inherit;
+  pointer-events: none;
+  transform: scaleX(0.5);
+}
+
+.word.selected::before {
+  right: 100%;
+  transform-origin: right;
+}
+
+.word.selected::after {
+  left: 100%;
+  transform-origin: left;
+}
+
 /* Match the inline space background to the word button's line box. */
 .cue span.selected {
   padding-block: 0.11em;
