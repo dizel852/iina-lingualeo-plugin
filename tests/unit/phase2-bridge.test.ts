@@ -605,22 +605,31 @@ test.each(["rejected", "unknown"] as const)(
         { text: "second" }
       ]
     });
-    await controller.receive({ ...choice, candidateId: "1" });
+    await controller.receive({ ...choice, candidateId: "3" });
     await controller.receive(choice);
     expect(add.mock.calls.map(([entry]) => entry.translation)).toEqual(
       state === "unknown" ? ["first"] : ["first", "second"]
     );
-    expect(lookupUpdates(send).at(-1)).toMatchObject({
+    const afterChoice = lookupUpdates(send).at(-1);
+    expect(afterChoice).toMatchObject({
       type: "result",
-      completedCandidateId: state === "unknown" ? "0" : "1"
+      completedCandidateId: state === "unknown" ? "0" : "3"
     });
+    if (state === "rejected")
+      expect(afterChoice).toMatchObject({
+        candidates: [
+          { id: "0", save: { state: "rejected" } },
+          { id: "2", save: { state: "rejected" } },
+          { id: "3", save: { state: "saved" } }
+        ]
+      });
 
     await controller.receive({ type: "close-lookup" });
     await controller.receive(selection);
     const reopened = lookupUpdates(send).at(-1);
 
     if (reopened?.type !== "result") throw Error("missing reopened lookup");
-    const blockedId = state === "unknown" ? "2" : "3";
+    const blockedId = state === "unknown" ? "2" : "1";
     const availableId = state === "unknown" ? "1" : "0";
     add.mockClear();
     await controller.receive({
@@ -641,6 +650,40 @@ test.each(["rejected", "unknown"] as const)(
     });
   }
 );
+
+test("reopening a lookup shows one saved row when a fresh response repeats the translation", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("Hello");
+  wordSetId.mockReturnValue(42);
+  const selection = select(cue, 0, 5);
+  await controller.receive(selection);
+  const initial = lookupUpdates(send).at(-1);
+
+  if (initial?.type !== "result") throw Error("missing initial lookup");
+  await controller.receive({
+    type: "save-translation",
+    lookupId: initial.lookupId,
+    candidateId: "1"
+  });
+  expect(add).toHaveBeenCalledTimes(1);
+  await controller.receive({ type: "close-lookup" });
+  lookup.mockResolvedValueOnce({
+    candidates: [
+      { id: "2", text: "fixture", imageUrl: "private image metadata" },
+      { id: "3", text: "fixture", imageUrl: "private image metadata" },
+      { id: "4", text: "another", imageUrl: "private image metadata" }
+    ]
+  });
+  await controller.receive(selection);
+
+  const reopened = lookupUpdates(send).at(-1);
+
+  if (reopened?.type !== "result") throw Error("missing reopened lookup");
+  expect(reopened.candidates).toEqual([
+    { id: "2", text: "fixture", save: { state: "saved" } },
+    { id: "4", text: "another" }
+  ]);
+});
 
 test("an uncertain write locks the lookup even if publishing session status fails", async () => {
   const { controller, send, cue, lookup, add, wordSetId } =

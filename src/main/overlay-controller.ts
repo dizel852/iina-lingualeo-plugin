@@ -250,6 +250,37 @@ export function createOverlayController({
   const saveKey = ({ wordSetId, expression, translation }: VocabularyEntry) =>
     JSON.stringify([wordSetId, expression, translation]);
 
+  function lookupRows(view: ResultView, set: number) {
+    const savedTexts = new Set<string>();
+    const completed = view.candidates.find(
+      ({ id }) => id === view.completedCandidateId
+    );
+
+    function visibleRow(candidate: ResultView["candidates"][number]) {
+      const { id, text } = candidate;
+      const save = saveStates.get(
+        saveKey({
+          wordSetId: set,
+          expression: view.expression,
+          translation: text
+        })
+      );
+
+      if (save?.state === "saved") {
+        // Keep the clicked row so the popup can still announce its save.
+        if (
+          savedTexts.has(text) ||
+          (completed?.text === text && completed.id !== id)
+        )
+          return [];
+        savedTexts.add(text);
+      }
+      return [save ? { ...candidate, save } : candidate];
+    }
+
+    return view.candidates.flatMap(visibleRow);
+  }
+
   function postResult() {
     if (!currentResult) return;
     const { view, wordSetId: set } = currentResult;
@@ -259,19 +290,7 @@ export function createOverlayController({
         ...view,
         ...(set === undefined && { saveUnavailable: true }),
         ...(savePending && { saving: true }),
-        candidates: view.candidates.map((candidate) => {
-          const save =
-            set === undefined
-              ? undefined
-              : saveStates.get(
-                  saveKey({
-                    wordSetId: set,
-                    expression: view.expression,
-                    translation: candidate.text
-                  })
-                );
-          return save ? { ...candidate, save } : candidate;
-        })
+        candidates: set === undefined ? view.candidates : lookupRows(view, set)
       }
     });
   }
