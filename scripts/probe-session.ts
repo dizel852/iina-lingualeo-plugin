@@ -34,7 +34,7 @@ function printLookup(io: ProbeIO, result: LookupResult) {
   if (!result.candidates.length) io.print("No selectable translations.");
   for (const row of result.candidates) {
     io.print(
-      `${Number(row.id) + 1}. ${display(row.text)}${row.context ? ` — ${display(row.context)}` : ""}`
+      `${Number(row.id) + 1}. ${display(row.text)}${row.usageExample ? ` — ${display(row.usageExample)}` : ""}`
     );
   }
 }
