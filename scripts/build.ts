@@ -1,4 +1,5 @@
 import { copyFile } from "node:fs/promises";
+
 import { build } from "vite";
 
 const outDir = "dist/iina-lingualeo";

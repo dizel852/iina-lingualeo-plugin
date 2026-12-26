@@ -10,9 +10,9 @@ import type { SaveResult, VocabularyEntry } from "../domain/vocabulary";
 import type { LookupResult } from "../lingualeo/contracts";
 import { ApiError } from "../lingualeo/transport";
 import {
-  canSaveCandidate,
   type CandidateSave,
   type CueRange,
+  canSaveCandidate,
   customTranslationId,
   hasSuggestedTranslation,
   type LookupView,

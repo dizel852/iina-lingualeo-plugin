@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+
 import { decodeMainMessage } from "../../src/shared/bridge";
 import { loginInput } from "../../src/shared/login-bridge";
 import fixtures from "../fixtures/lingualeo.json";

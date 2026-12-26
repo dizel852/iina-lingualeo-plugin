@@ -26,15 +26,11 @@
           "level": "on",
           "options": {
             "groups": [
-              { "type": true },
-              ":BLANK_LINE:",
               [":BUN:", ":NODE:"],
               ":BLANK_LINE:",
-              [":PACKAGE:", "!@shared/**", "!@vendor/**"],
+              ["react", "react-dom", "react-dom/**"],
               ":BLANK_LINE:",
-              "@vendor/**",
-              ":BLANK_LINE:",
-              ["@shared/**", ":ALIAS:"],
+              ":PACKAGE:",
               ":BLANK_LINE:",
               ":PATH:"
             ]

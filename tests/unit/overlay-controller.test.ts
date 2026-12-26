@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import type { SubtitleCue } from "../../src/domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
 import { type LookupResult, parseLookup } from "../../src/lingualeo/contracts";

@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+
 import { selectExpression, subtitleWords } from "../../src/domain/subtitle";
 import { createPlaybackInteraction } from "../../src/main/playback-interaction";
 

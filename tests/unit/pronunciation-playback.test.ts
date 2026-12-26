@@ -1,4 +1,5 @@
 import { afterEach, expect, test, vi } from "vitest";
+
 import { playPronunciation } from "../../src/overlay/pronunciation-playback";
 
 const url = "https://audiocdn.lingualeo.com/v2/2/phrase.mp3";

@@ -1,5 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
+
 import { expect, test, vi } from "vitest";
+
 import { App } from "../../src/overlay/App";
 import {
   decodeMainMessage,
