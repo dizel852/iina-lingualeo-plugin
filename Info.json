@@ -13,6 +13,6 @@
     "replacePrimary": false,
     "wordSetId": 0
   },
-  "permissions": ["video-overlay", "network-request"],
+  "permissions": ["video-overlay", "network-request", "show-osd"],
   "allowedDomains": ["lingualeo.com", "api.lingualeo.com"]
 }

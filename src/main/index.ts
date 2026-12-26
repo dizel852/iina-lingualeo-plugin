@@ -7,8 +7,18 @@ import { createLinguaLeoClient } from "@/lingualeo/client";
 import {
   encodeMainMessage,
   overlayInput,
-  overlayOutput
+  overlayOutput,
+  type SessionState
 } from "@/shared/bridge";
+
+declare global {
+  namespace IINA.API {
+    interface Event {
+      // IINA 1.5.2 emits this before rebuilding the Plugin menu.
+      on(event: "iina.menu-update", callback: () => void): string;
+    }
+  }
+}
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
 const transport = createIinaTransport(iina.http, {
@@ -26,6 +36,7 @@ let surface: "unloaded" | "loading" | "loaded" = "unloaded";
 let visible = false;
 let clickable = false;
 let polling: ReturnType<typeof setInterval> | undefined;
+const signOutTitle = "Sign out of LinguaLeo plugin";
 
 function sync() {
   if (enabled && windowOpen && surface === "unloaded") {
@@ -106,8 +117,26 @@ function handleWindowLoaded() {
   readPreference();
 }
 
+function updateAccountMenu(state: SessionState) {
+  accountItem.title =
+    state === "signing-in" ? "Cancel LinguaLeo sign-in" : signOutTitle;
+  accountItem.enabled = state !== "signed-out";
+}
+
+function refreshAccountMenu() {
+  updateAccountMenu(controller.sessionState());
+}
+
 function handleWindowMainChanged(main: boolean) {
   if (main) readPreference();
+}
+
+function endAccountSession() {
+  if (!accountItem.enabled) return;
+  const signingIn = controller.sessionState() === "signing-in";
+
+  controller.signOut();
+  if (!signingIn) core.osd("Signed out of LinguaLeo plugin");
 }
 
 function handleOverlayMessage(payload: unknown) {
@@ -157,6 +186,7 @@ const controller = createOverlayController({
   send: (message) =>
     overlay.postMessage(overlayOutput, encodeMainMessage(message)),
   onOverlayFailed: stopOverlay,
+  onSessionChanged: updateAccountMenu,
   player: {
     isPaused: () => mpv.getFlag("pause"),
     pause: () => core.pause(),
@@ -175,12 +205,21 @@ const toggle = menu.item(
   "Show LinguaLeo overlay",
   withOverlayFallback(toggleOverlay)
 );
+const accountItem = menu.item(
+  signOutTitle,
+  withOverlayFallback(endAccountSession),
+  {
+    enabled: false
+  }
+);
 menu.addItem(toggle);
+menu.addItem(accountItem);
 
 let consumedPrimaryToggle = false;
 input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
 
 event.on("iina.window-loaded", withOverlayFallback(handleWindowLoaded));
+event.on("iina.menu-update", refreshAccountMenu);
 event.on(
   "iina.window-main.changed",
   withOverlayFallback(handleWindowMainChanged)

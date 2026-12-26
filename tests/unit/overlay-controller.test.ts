@@ -279,8 +279,13 @@ test("sign-in and explicitly requested lookup expose renderable fields only", as
     pronunciationUrl,
     candidates: [{ id: "1", text: "fixture", imageUrl: "private metadata" }]
   });
-  await controller.receive({ type: "sign-in" });
   await controller.receive(select(cue, 1, 12));
+  await controller.receive({
+    cueId: cue?.id,
+    start: 1,
+    end: 12,
+    type: "sign-in"
+  });
   expect(lookup).toHaveBeenCalledExactlyOnceWith("How are you");
   expect(send).toHaveBeenCalledWith({
     type: "lookup",
@@ -296,7 +301,7 @@ test("sign-in and explicitly requested lookup expose renderable fields only", as
       candidates: [{ id: "1", text: "fixture" }]
     }
   });
-  await controller.receive({ type: "sign-out" });
+  controller.signOut();
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
@@ -464,14 +469,20 @@ test.each(["unchanged", "signed out", "signed out and back in"])(
     await controller.receive({ type: "close-lookup" });
     if (change !== "unchanged") {
       session.mockReturnValue("signed-out");
-      await controller.receive({ type: "sign-out" });
+      controller.signOut();
     }
     if (change === "signed out and back in") {
       signIn.mockImplementationOnce(async () => {
         session.mockReturnValue("signed-in");
       });
-      await controller.receive({ type: "sign-in" });
-      expect(send).toHaveBeenLastCalledWith({
+      await controller.receive(select(cue, 0, 3));
+      await controller.receive({
+        cueId: cue?.id,
+        start: 0,
+        end: 3,
+        type: "sign-in"
+      });
+      expect(send).toHaveBeenCalledWith({
         type: "session",
         state: "signed-in"
       });
@@ -1198,8 +1209,7 @@ test.each(["dismissal", "account change", "word-set change"] as const)(
 
     if (change === "dismissal")
       await controller.receive({ type: "close-lookup" });
-    if (change === "account change")
-      await controller.receive({ type: "sign-out" });
+    if (change === "account change") controller.signOut();
     if (change === "word-set change") wordSetId.mockReturnValue(43);
     first.resolve({ state: "confirmed" });
     await pending;

@@ -15,13 +15,13 @@ bun run pack
 
 1. If you have a development-linked copy, [unlink it](#remove-the-development-link) before installing the archive.
 2. In **IINA Settings → Plugins → Install from local package**, select the generated `.iinaplgz` file in `dist/`.
-3. Review the video overlay and network permissions, then enable the plugin.
+3. Review the video overlay, network, and on-screen message permissions, then enable the plugin.
 
 ## Look up and save translations
 
 1. Play a video with an English primary text subtitle track. In the player, choose **Plugin → Show LinguaLeo overlay**.
-2. Click **Sign in to LinguaLeo** to open the separate sign-in window. Review the warning that IINA follows redirects and may retain cookies after plugin sign-out. The plugin starts signed out and makes no LinguaLeo requests until you submit the form. Use your own account and only a sign-in flow LinguaLeo permits.
-3. After signing in, click a word or drag across words to look up a phrase. Click a suggested translation to add it to your LinguaLeo vocabulary. If the translation you want is missing, choose **Add own translation** at the bottom, enter it, then click the green checkmark or press Enter. The popup stays open and marks the translation when LinguaLeo confirms the save. When you look up the expression again, the suggestions come from LinguaLeo; the plugin doesn’t keep a separate list of your custom translations.
+2. Click a word or drag across words to look up a phrase. If you’re signed out, choose **Sign in to translate** in the popup. Review the warning in the separate sign-in window: IINA follows redirects and may retain cookies after plugin sign-out. The plugin starts signed out and makes no LinguaLeo requests until you submit the form. Use your own account and only a sign-in flow LinguaLeo permits.
+3. After sign-in, the translation appears if the original selection is still current. If playback has moved on or you’ve closed the popup, select a word or phrase again. Click a suggested translation to add it to your LinguaLeo vocabulary. If the translation you want is missing, choose **Add own translation** at the bottom, enter it, then click the green checkmark or press Enter. The popup stays open and marks the translation when LinguaLeo confirms the save. When you look up the expression again, the suggestions come from LinguaLeo; the plugin doesn’t keep a separate list of your custom translations.
 
 Bitmap subtitles aren’t interactive. IINA still controls the secondary subtitle track.
 
@@ -29,7 +29,7 @@ Bitmap subtitles aren’t interactive. IINA still controls the secondary subtitl
 
 - **Start with lookup only.** In **IINA Settings → Plugins → IINA LinguaLeo → Preferences**, leave the destination word-set ID unset or set it to `0`. To enable saving, enter a verified ID for one of your LinguaLeo word sets. The plugin doesn’t provide a set picker. If a save is rejected, you can try again or choose another translation. After a confirmed or unconfirmed save, the popup won’t accept another choice. If the outcome is unclear, check your vocabulary in LinguaLeo; the plugin won’t retry automatically.
 - **Leave native subtitle replacement off** unless you need it. If you enable it, turn off **Plugin → Show LinguaLeo overlay** before disabling, uninstalling, or updating the plugin. Otherwise, IINA may leave the primary subtitles hidden.
-- **Use Sign out of plugin** when you’re done. It clears the plugin’s session, but IINA may retain native cookies. See the [sign-in and network limitations](docs/native-http-security.md#evidence-and-residual-risks).
+- When you’re done, choose **Plugin → Sign out of LinguaLeo plugin**. This closes the translation popup and clears the plugin session in the active player window. IINA may retain native cookies. See the [sign-in and network limitations](docs/native-http-security.md#evidence-and-residual-risks).
 
 ## Develop locally
 
