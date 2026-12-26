@@ -1,7 +1,6 @@
 import {
   Fragment,
   type ChangeEvent,
-  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
   type SubmitEvent,
   type PointerEvent,
@@ -335,14 +334,29 @@ function TranslationList({
   signedIn: boolean;
   send: AppProps["send"];
 }) {
-  const submitted = useRef<LookupView>(undefined);
+  const [submitted, setSubmitted] = useState<LookupView>();
   const restoreAddFocus = useRef(false);
   const [draft, setDraft] = useState<string>();
   const [duplicate, setDuplicate] = useState(false);
   const customFinished = lookup.completedCandidateId === customTranslationId;
   const editing = draft !== undefined && !lookup.completedCandidateId;
   const text = draft?.trim();
+  const attemptedCustom = lookup.candidates.find(
+    (row) => row.id === customTranslationId && row.text === text
+  );
+  const customBlocked = !canSaveCandidate(attemptedCustom?.save, undefined);
+  const tooLong = (text?.length ?? 0) > maxCustomTranslationLength;
+  const busy = submitted === lookup || !!lookup.saving;
   const feedbackId = useId();
+
+  function customFeedback() {
+    if (!editing) return;
+    if (duplicate) return "That translation is already in the list.";
+    if (tooLong)
+      return `Use ${maxCustomTranslationLength} characters or fewer.`;
+    if (attemptedCustom?.save?.state === "saved")
+      return `Previously saved to LinguaLeo: ${attemptedCustom.text}`;
+  }
 
   function saveErrors() {
     const errors = new Set<string>();
@@ -358,7 +372,7 @@ function TranslationList({
   function saveFeedback() {
     if (lookup.saveUnavailable)
       return "Set a destination word-set ID in plugin Preferences to save.";
-    if (lookup.saving) return "Saving translation…";
+    if (busy) return "Saving translation…";
     const completed = lookup.candidates.find(
       ({ id }) => id === lookup.completedCandidateId
     );
@@ -367,15 +381,14 @@ function TranslationList({
       return `Saved to LinguaLeo: ${completed.text}`;
     if (completed?.save?.state === "unknown")
       return `${completed.text}: ${completed.save.message}`;
-    if (editing && duplicate) return "That translation is already in the list.";
-    return saveErrors();
+    return customFeedback() ?? saveErrors();
   }
 
   const feedback = saveFeedback();
   const saveDisabled =
     !signedIn ||
     !!lookup.saveUnavailable ||
-    !!lookup.saving ||
+    busy ||
     !!lookup.completedCandidateId;
 
   function submitTranslation(
@@ -384,8 +397,8 @@ function TranslationList({
       { type: "save-translation" | "save-custom-translation" }
     >
   ) {
-    if (saveDisabled || submitted.current === lookup) return;
-    submitted.current = lookup;
+    if (saveDisabled) return;
+    setSubmitted(lookup);
     send(message);
   }
 
@@ -403,7 +416,7 @@ function TranslationList({
 
   function confirmCustomTranslation(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!text || saveDisabled) return;
+    if (!text || saveDisabled || customBlocked || tooLong) return;
     if (hasSuggestedTranslation(lookup.candidates, text)) {
       setDuplicate(true);
       return;
@@ -415,12 +428,25 @@ function TranslationList({
     });
   }
 
-  function cancelCustomTranslation() {
-    if (lookup.saving || submitted.current === lookup) return;
+  const cancelCustomTranslation = useCallback(() => {
+    if (busy) return;
     restoreAddFocus.current = true;
     setDuplicate(false);
     setDraft(undefined);
-  }
+  }, [busy]);
+
+  useEffect(() => {
+    if (!editing) return;
+    function cancelFromKeyboard(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.stopPropagation();
+      event.preventDefault();
+      cancelCustomTranslation();
+    }
+    document.addEventListener("keydown", cancelFromKeyboard, true);
+    return () =>
+      document.removeEventListener("keydown", cancelFromKeyboard, true);
+  }, [editing, cancelCustomTranslation]);
 
   function focusAddRow(button: HTMLButtonElement | null) {
     if (!button || !restoreAddFocus.current) return;
@@ -431,14 +457,6 @@ function TranslationList({
   function updateCustomDraft(event: ChangeEvent<HTMLInputElement>) {
     setDraft(event.currentTarget.value);
     setDuplicate(false);
-  }
-
-  function cancelFromKeyboard(event: ReactKeyboardEvent<HTMLFormElement>) {
-    if (event.key !== "Escape") return;
-    event.stopPropagation();
-    if (event.nativeEvent.isComposing) return;
-    event.preventDefault();
-    cancelCustomTranslation();
   }
 
   return (
@@ -456,24 +474,22 @@ function TranslationList({
             />
           ) : null
         )}
-        {!customFinished && (
+        {!customFinished && (editing || signedIn) && (
           <li>
             {editing ? (
               <form
                 className="translation-row"
                 data-state="editing"
                 onSubmit={confirmCustomTranslation}
-                onKeyDown={cancelFromKeyboard}
               >
                 <input
                   ref={focusCustomInput}
                   name="translation"
                   aria-label="Custom translation"
-                  aria-invalid={duplicate || undefined}
+                  aria-invalid={duplicate || tooLong || undefined}
                   aria-describedby={feedback ? feedbackId : undefined}
                   data-clickable
                   value={draft}
-                  maxLength={maxCustomTranslationLength}
                   readOnly={saveDisabled}
                   onChange={updateCustomDraft}
                 />
@@ -481,14 +497,14 @@ function TranslationList({
                   <button
                     type="submit"
                     data-clickable
-                    disabled={!text || saveDisabled}
+                    disabled={!text || saveDisabled || customBlocked || tooLong}
                   >
                     Save
                   </button>
                   <button
                     type="button"
                     data-clickable
-                    disabled={lookup.saving}
+                    disabled={busy}
                     onClick={cancelCustomTranslation}
                   >
                     Cancel
@@ -649,7 +665,7 @@ export function App({
   useEffect(() => {
     if (!popupOpen) return;
     function onEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       closeLookupFromKeyboard();
     }

@@ -486,9 +486,9 @@ export function createOverlayController({
 
   async function persistTranslation(
     entry: VocabularyEntry,
-    states: typeof saveStates
+    states: typeof saveStates,
+    key: string
   ) {
-    const key = saveKey(entry);
     const previous = states.get(key);
 
     if (client.session() !== "signed-in") {
@@ -535,21 +535,41 @@ export function createOverlayController({
       return { id: customTranslationId, text };
   }
 
-  function stageSaveRow(
-    view: ResultView,
-    candidate: LookupRow,
-    previous: CandidateSave | undefined
-  ) {
-    if (candidate.id !== customTranslationId)
-      return canSaveCandidate(previous, candidate.inVocabulary);
+  function setCustomRow(view: ResultView, candidate: LookupRow) {
     view.candidates = [
       ...view.candidates.filter(({ id }) => id !== customTranslationId),
       candidate
     ];
-    if (previous?.state !== "unknown") return true;
-    view.completedCandidateId = candidate.id;
+  }
+
+  async function submitSave(
+    view: ResultView,
+    candidate: LookupRow,
+    entry: VocabularyEntry
+  ) {
+    const states = saveStates;
+    const key = saveKey(entry);
+    const isCustom = candidate.id === customTranslationId;
+
+    if (isCustom) setCustomRow(view, candidate);
+    if (!canSaveCandidate(states.get(key), candidate.inVocabulary)) {
+      // Report the prior outcome without consuming this popup's save.
+      if (isCustom) postResult();
+      return;
+    }
+    let outcome: SaveResult["state"];
+    pendingSaveKey = key;
+    try {
+      outcome = await persistTranslation(entry, states, key);
+      // Lock the originating popup before any bridge update can fail.
+      if (outcome !== "rejected") view.completedCandidateId = candidate.id;
+      revalidateSaveLookup(view.lookupId);
+    } finally {
+      pendingSaveKey = undefined;
+    }
     postResult();
-    return false;
+    if (isReady() && states === saveStates && outcome !== "confirmed")
+      postSession();
   }
 
   async function saveTranslation(
@@ -576,31 +596,6 @@ export function createOverlayController({
       translation: candidate.text,
       wordSetId: set
     });
-  }
-
-  async function submitSave(
-    view: ResultView,
-    candidate: LookupRow,
-    entry: VocabularyEntry
-  ) {
-    const states = saveStates;
-    const key = saveKey(entry);
-    const previous = states.get(key);
-
-    if (!stageSaveRow(view, candidate, previous)) return;
-    let outcome: SaveResult["state"];
-    pendingSaveKey = key;
-    try {
-      outcome = await persistTranslation(entry, states);
-      // Lock the originating popup before any bridge update can fail.
-      if (outcome !== "rejected") view.completedCandidateId = candidate.id;
-      revalidateSaveLookup(view.lookupId);
-    } finally {
-      pendingSaveKey = undefined;
-    }
-    postResult();
-    if (isReady() && states === saveStates && outcome !== "confirmed")
-      postSession();
   }
 
   function markReady() {

@@ -182,6 +182,7 @@ button:focus-visible {
 
 .translation-row {
   appearance: none;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2rem;
   gap: 1rem;
@@ -258,6 +259,9 @@ button:focus-visible {
 }
 
 .custom-translation-actions button {
+  appearance: none;
+  min-block-size: 1.3rem;
+  padding: 0 0.45rem;
   border: 0;
   border-radius: 5px;
   background: rgb(255 255 255 / 12%);

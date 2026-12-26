@@ -569,10 +569,11 @@ test.each(["unknown", "throws"])(
   savesOnlyOnceAfterUnconfirmedWrite
 );
 
-test("adds trimmed custom text to the current word set and shows it only in that popup", async () => {
-  const { controller, send, cue, add, wordSetId } =
+test("adds trimmed custom text to the current word set and shows it only in that popup", async function saveCustomTranslation() {
+  const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("How are you?");
   wordSetId.mockReturnValue(42);
+  lookup.mockResolvedValue({ candidates: [{ id: "1", text: " fixture " }] });
   const selection = select(cue, 0, 12);
   await controller.receive(selection);
   const result = lookupUpdates(send).at(-1);
@@ -606,7 +607,7 @@ test("adds trimmed custom text to the current word set and shows it only in that
   expect(lookupUpdates(send).at(-1)).toMatchObject({
     type: "result",
     candidates: [
-      { text: "fixture" },
+      { text: " fixture " },
       { text: "Как дела?", save: { state: "saved" } }
     ]
   });
@@ -614,11 +615,22 @@ test("adds trimmed custom text to the current word set and shows it only in that
   await controller.receive(selection);
   expect(lookupUpdates(send).at(-1)).toMatchObject({
     type: "result",
-    candidates: [{ text: "fixture" }]
+    candidates: [{ text: " fixture " }]
   });
+  const reopened = lookupUpdates(send).at(-1);
+
+  if (reopened?.type !== "result") throw Error("missing lookup result");
+  await controller.receive({ ...custom, lookupId: reopened.lookupId });
+  expect(add).toHaveBeenCalledTimes(1);
+  await controller.receive({
+    type: "save-translation",
+    lookupId: reopened.lookupId,
+    candidateId: "1"
+  });
+  expect(add).toHaveBeenCalledTimes(2);
 });
 
-test("a rejected custom save can be corrected, but an uncertain write stays blocked", async () => {
+test("a rejected custom save can be corrected, but an uncertain write stays blocked", async function recoverCustomSave() {
   const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("How are you?");
   wordSetId.mockReturnValue(42);
@@ -663,6 +675,16 @@ test("a rejected custom save can be corrected, but an uncertain write stays bloc
     "Как дела?",
     "Как вы?"
   ]);
+  await controller.receive({
+    ...custom,
+    lookupId: reopened.lookupId,
+    text: "Как поживаете?"
+  });
+  expect(add).toHaveBeenLastCalledWith({
+    expression: "How are you?",
+    translation: "Как поживаете?",
+    wordSetId: 42
+  });
 });
 
 test.each(["rejected", "unknown"] as const)(

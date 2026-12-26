@@ -72,7 +72,7 @@ export function hasSuggestedTranslation(
   text: string
 ) {
   return candidates.some(
-    (row) => row.id !== customTranslationId && row.text === text
+    (row) => row.id !== customTranslationId && row.text.trim() === text
   );
 }
 

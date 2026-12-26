@@ -4,7 +4,8 @@ import { App } from "../../src/overlay/App";
 import {
   decodeMainMessage,
   encodeMainMessage,
-  type LookupView
+  type LookupView,
+  type SessionState
 } from "../../src/shared/bridge";
 
 const cue = {
@@ -21,9 +22,9 @@ const result = {
   selection
 } as const;
 
-function render(lookup: LookupView) {
+function render(lookup: LookupView, session: SessionState = "signed-in") {
   return renderToStaticMarkup(
-    <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />
+    <App cue={cue} session={session} lookup={lookup} send={vi.fn()} />
   );
 }
 
@@ -150,6 +151,9 @@ test("offers one custom row at the bottom, including in empty lookups", () => {
     /<ul[^>]*><li><button[^>]*>.*Add own translation.*<\/ul>/
   );
   expect(render({ type: "error", message: "Lookup failed." })).not.toContain(
+    "Add own translation"
+  );
+  expect(render({ ...result, candidates: [] }, "signed-out")).not.toContain(
     "Add own translation"
   );
 });
