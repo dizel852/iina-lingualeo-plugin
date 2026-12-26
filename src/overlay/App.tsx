@@ -183,7 +183,7 @@ function SubtitleWords({
             onPointerDown={(event) => startDragSelection(event, index)}
             onClick={(event) => selectWordFromKeyboard(event, index)}
           >
-            {cue.text.slice(start, end)}
+            <span>{cue.text.slice(start, end)}</span>
           </button>
         </Fragment>
       ))}

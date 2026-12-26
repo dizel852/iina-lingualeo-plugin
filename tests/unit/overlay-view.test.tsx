@@ -32,8 +32,8 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
   expect(html).toContain("&lt;");
   expect(html).not.toContain("<b>");
   expect(html).toContain('data-word="4" aria-pressed="false"');
-  expect(html).toContain(">How</button>");
-  expect(html).toContain(">Don’t</button>");
+  expect(html).toContain("<span>How</span></button>");
+  expect(html).toContain("<span>Don’t</span></button>");
   expect(html).not.toContain('class="word selected"');
 });
 

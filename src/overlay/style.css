@@ -70,17 +70,19 @@ body {
   box-shadow: 0 0 0 0.1em var(--hover-highlight);
 }
 
-.cue .selected {
+.cue span.selected,
+.word.selected > span {
+  padding-block: 0.11em;
   background: #235bb5;
 }
 
-.word.selected {
+.word.selected > span {
   position: relative;
 }
 
 /* Scale a real space to extend the highlight without shifting the subtitle. */
-.word.selected::before,
-.word.selected::after {
+.word.selected > span::before,
+.word.selected > span::after {
   position: absolute;
   inset-block: 0;
   width: max-content;
@@ -91,19 +93,14 @@ body {
   transform: scaleX(0.5);
 }
 
-.word.selected::before {
+.word.selected > span::before {
   right: 100%;
   transform-origin: right;
 }
 
-.word.selected::after {
+.word.selected > span::after {
   left: 100%;
   transform-origin: left;
-}
-
-/* Match the inline space background to the word button's line box. */
-.cue span.selected {
-  padding-block: 0.11em;
 }
 
 button:focus-visible {
@@ -232,6 +229,7 @@ button:focus-visible {
 }
 
 /* IINA checks data-clickable only on the element directly under the pointer. */
+.word > span,
 :is(.translation-row, .close-translation) > [aria-hidden] {
   pointer-events: none;
 }
