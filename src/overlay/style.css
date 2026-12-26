@@ -133,6 +133,14 @@ button:focus-visible {
   border-bottom: 1px solid rgb(255 255 255 / 12%);
 }
 
+.lookup-title,
+.transcription {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto;
+  justify-content: start;
+  align-items: center;
+}
+
 .panel-header h2 {
   margin: 0;
   font-size: 1.55rem;
@@ -152,6 +160,50 @@ button:focus-visible {
 .transcription,
 .save-feedback {
   color: #b9bdc4;
+}
+
+.pronunciation-button {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 24px;
+  min-block-size: 24px;
+  margin-inline-start: 0.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 0.3rem;
+  background: transparent;
+  color: #b9bdc4;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.pronunciation-button:hover {
+  background: rgb(255 255 255 / 8%);
+}
+
+.pronunciation-button[data-playing="true"] {
+  background: #235bb5;
+  color: #fff;
+}
+
+.pronunciation-button svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pronunciation-feedback {
+  grid-column: 1 / -1;
+}
+
+.pronunciation-feedback:not(:empty) {
+  margin-top: 0.3rem;
+  color: #b9bdc4;
+  font-size: 0.85rem;
 }
 
 .panel-content {
@@ -246,7 +298,7 @@ button:focus-visible {
 /* IINA checks data-clickable only on the element directly under the pointer. */
 .word > span,
 .translation-copy,
-:is(.translation-row, .close-translation) > [aria-hidden] {
+:is(.translation-row, .close-translation, .pronunciation-button) > [aria-hidden] {
   pointer-events: none;
 }
 

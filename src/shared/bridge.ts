@@ -1,4 +1,5 @@
 import { maxCueLength, type SubtitleCue } from "../domain/subtitle";
+import { isPronunciationUrl } from "./pronunciation";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
@@ -51,6 +52,7 @@ export type LookupView =
       expression: string;
       context: string;
       transcription?: string;
+      pronunciationUrl?: string;
       selection: CueRange;
       saveUnavailable?: true;
       saving?: true;
@@ -181,6 +183,8 @@ function isLookup(value: unknown): value is LookupView {
       typeof value.completedCandidateId === "string") &&
     (value.transcription === undefined ||
       typeof value.transcription === "string") &&
+    (value.pronunciationUrl === undefined ||
+      isPronunciationUrl(value.pronunciationUrl)) &&
     Array.isArray(value.candidates) &&
     value.candidates.every(
       (row: unknown) =>

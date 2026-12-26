@@ -134,6 +134,9 @@ function buildLookupResult(
     context,
     selection: { cueId, ...offsets },
     transcription: result.transcription,
+    ...(result.pronunciationUrl
+      ? { pronunciationUrl: result.pronunciationUrl }
+      : {}),
     candidates
   };
 }
@@ -668,6 +671,7 @@ export function createOverlayController({
     },
     close() {
       playback.invalidatePause();
+      if (isReady()) send({ type: "lookup", state: { type: "idle" } });
       readiness = "unloaded";
       active = false;
       signOut();

@@ -3,6 +3,21 @@ import { expect, test } from "vitest";
 import { parseLookup } from "../../src/lingualeo/contracts";
 
 test.each([
+  ["https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3", true],
+  ["https://audiocdn.lingualeo.com/v2/2/how-are-you.mp3?v=2#clip", true],
+  ["http://audiocdn.lingualeo.com/jungle.mp3", false],
+  ["https://audiocdn.lingualeo.com.example.com/jungle.mp3", false],
+  ["https://user@audiocdn.lingualeo.com/jungle.mp3", false],
+  ["https://audiocdn.lingualeo.com/@example.com", false],
+  [null, false],
+  [undefined, false]
+])("keeps only supported pronunciation URLs: %j", (soundUrl, available) => {
+  const lookup = parseLookup({ status: "ok", sound_url: soundUrl });
+
+  expect(lookup.pronunciationUrl).toBe(available ? soundUrl : undefined);
+});
+
+test.each([
   [{ ut: 1 }, true],
   [{ ut: null }, false],
   [{}, undefined],

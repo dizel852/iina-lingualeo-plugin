@@ -4,6 +4,9 @@ Look up translations for English subtitles and save a chosen translation to Ling
 
 ## Language
 
+**Pronunciation Audio**:
+A LinguaLeo recording of the English word or phrase looked up from the subtitles, distinct from its written phonetic transcription.
+
 **Usage Example**:
 An optional example supplied by LinguaLeo for a specific translation, distinct from the subtitle the user looked up.
 

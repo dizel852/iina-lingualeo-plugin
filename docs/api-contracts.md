@@ -16,6 +16,12 @@ An unrelated captured training call sent cookies named `remember` (matching the 
 - Anonymous lookup, individual field and cookie requirements, cookie scope and lifetime, and application-level expiry/rate-limit codes remain unverified. No refresh route is known.
 - Non-empty subtitle context persistence, non-empty `pic` handling, other target languages, and duplicate-write behavior are unverified. Neither `is_user` nor XP proves a save.
 
+## Lookup pronunciation audio
+
+For `jungle`, the account owner supplied a lookup response with top-level `sound_url`: `https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3`. The plugin accepts HTTPS MP3 URLs matching that CDN path format on the exact host and ignores unsupported or missing URLs without failing the lookup. The same rule applies to phrase lookups, but phrase recordings have not been verified with a live response.
+
+Only the overlay can request the clip, and only after the user activates the speaker. The overlay's media policy allows that CDN origin only; native HTTP routes and the manifest are unchanged. The WebView makes the media request without adding plugin authentication headers or session credentials. Real CDN playback and WebView cookie behavior have not been verified on stock IINA.
+
 ## Lookup vocabulary membership
 
 The account owner observed two values for the per-translation `translate[].ut`: `1` (number) means the translation is in the user's vocabulary; `null` means it is not. Missing or unexpected values leave membership unknown. This field does not identify a word set; top-level and row-level `is_user` are not used.

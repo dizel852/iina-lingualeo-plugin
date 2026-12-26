@@ -273,6 +273,11 @@ test("sign-in and explicitly requested lookup expose renderable fields only", as
   signIn.mockImplementationOnce(async () => {
     session.mockReturnValue("signed-in");
   });
+  const pronunciationUrl = "https://audiocdn.lingualeo.com/v2/2/phrase.mp3";
+  lookup.mockResolvedValueOnce({
+    pronunciationUrl,
+    candidates: [{ id: "1", text: "fixture", imageUrl: "private metadata" }]
+  });
   await controller.receive({ type: "sign-in" });
   await controller.receive(select(cue, 1, 12));
   expect(lookup).toHaveBeenCalledExactlyOnceWith("How are you");
@@ -285,12 +290,28 @@ test("sign-in and explicitly requested lookup expose renderable fields only", as
       context: " How are you? ",
       selection: { cueId: cue?.id, start: 1, end: 12 },
       transcription: undefined,
+      pronunciationUrl,
       saveUnavailable: true,
       candidates: [{ id: "1", text: "fixture" }]
     }
   });
   await controller.receive({ type: "sign-out" });
   expect(signOut).toHaveBeenCalledTimes(1);
+});
+
+test("closing the player clears the popup without resuming playback", async () => {
+  const { controller, cue, send, resume } =
+    await setupSignedInCue("How are you?");
+  await controller.receive(select(cue, 0, 11));
+  send.mockClear();
+
+  controller.close();
+
+  expect(send).toHaveBeenCalledWith({
+    type: "lookup",
+    state: { type: "idle" }
+  });
+  expect(resume).not.toHaveBeenCalled();
 });
 
 test("hiding the same subtitle track dismisses the lookup and releases its pause", async () => {
