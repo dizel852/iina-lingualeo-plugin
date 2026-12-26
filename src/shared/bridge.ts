@@ -29,8 +29,11 @@ export type CandidateSave =
   | { state: "saving" | "saved" }
   | { state: "rejected" | "unknown"; message: string };
 
-export function canSaveCandidate(save: CandidateSave | undefined) {
-  return !save || save.state === "rejected";
+export function canSaveCandidate(
+  save: CandidateSave | undefined,
+  inVocabulary: true | undefined
+) {
+  return !inVocabulary && (!save || save.state === "rejected");
 }
 
 export type LookupView =

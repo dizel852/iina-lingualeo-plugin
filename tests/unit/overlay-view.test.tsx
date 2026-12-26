@@ -127,7 +127,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   ).toContain('role="status">Как дела?: Check your vocabulary.');
 });
 
-test("uses the saved style for vocabulary membership without changing save eligibility or feedback", () => {
+test("disables vocabulary members with the saved style and preserves uncertain feedback", () => {
   const lookup = {
     ...result,
     candidates: [
@@ -149,7 +149,7 @@ test("uses the saved style for vocabulary membership without changing save eligi
   } as const;
   const html = render(lookup);
   expect(html).toContain(
-    'data-state="saved" aria-label="Save translation: Как дела? — In vocabulary">Как дела?<span class="translation-icon"'
+    'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary">Как дела?<span class="translation-icon"'
   );
   expect(html).toContain('aria-label="Save translation: Как вы?">Как вы?');
   expect(html).not.toContain(">In vocabulary<");

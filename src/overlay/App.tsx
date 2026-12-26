@@ -276,7 +276,7 @@ function TranslationList({
   }: (typeof lookup.candidates)[number]) {
     const status = save?.state;
     const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
-    const disabled = saveDisabled || !canSaveCandidate(save);
+    const disabled = saveDisabled || !canSaveCandidate(save, inVocabulary);
     const title = save && "message" in save ? save.message : undefined;
     const membership = inVocabulary ? "In vocabulary" : undefined;
 

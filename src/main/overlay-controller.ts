@@ -521,7 +521,7 @@ export function createOverlayController({
     const states = saveStates;
     const key = saveKey(entry);
 
-    if (!canSaveCandidate(states.get(key))) return;
+    if (!canSaveCandidate(states.get(key), candidate.inVocabulary)) return;
     let outcome: SaveResult["state"];
     pendingSaveKey = key;
     try {

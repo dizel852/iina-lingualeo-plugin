@@ -699,12 +699,16 @@ test.each(["confirmed", "unknown"] as const)(
       candidates: [
         { id: "0", text: "fixture", inVocabulary: false },
         { id: "1", text: "fixture", inVocabulary: true },
-        { id: "2", text: "fixture", inVocabulary: true }
+        { id: "2", text: "fixture", inVocabulary: true },
+        { id: "3", text: "another", inVocabulary: false }
       ]
     });
     await controller.receive(selection);
     expect(lookupUpdates(send).at(-1)).toMatchObject({
-      candidates: [{ id: "1", text: "fixture", inVocabulary: true }]
+      candidates: [
+        { id: "1", text: "fixture", inVocabulary: true },
+        { id: "3", text: "another" }
+      ]
     });
     await controller.receive({ type: "close-lookup" });
     await controller.receive(selection);
@@ -712,24 +716,31 @@ test.each(["confirmed", "unknown"] as const)(
 
     if (initial?.type !== "result") throw Error("missing reopened lookup");
     expect(initial.candidates).toEqual([
-      { id: "1", text: "fixture", inVocabulary: true }
+      { id: "1", text: "fixture", inVocabulary: true },
+      { id: "3", text: "another" }
     ]);
+    await controller.receive({
+      type: "save-translation",
+      lookupId: initial.lookupId,
+      candidateId: "1"
+    });
+    expect(add).not.toHaveBeenCalled();
     add.mockResolvedValueOnce(
       state === "confirmed" ? { state } : { state, reason: "timeout" }
     );
     await controller.receive({
       type: "save-translation",
       lookupId: initial.lookupId,
-      candidateId: "1"
+      candidateId: "3"
     });
     expect(add).toHaveBeenCalledExactlyOnceWith({
       expression: "Hello",
-      translation: "fixture",
+      translation: "another",
       wordSetId: 42
     });
     await controller.receive({ type: "close-lookup" });
     lookup.mockResolvedValueOnce({
-      candidates: [{ id: "3", text: "fixture", inVocabulary: false }]
+      candidates: [{ id: "3", text: "another", inVocabulary: false }]
     });
     await controller.receive(selection);
     const reopened = lookupUpdates(send).at(-1);
@@ -737,10 +748,10 @@ test.each(["confirmed", "unknown"] as const)(
     if (reopened?.type !== "result") throw Error("missing reopened lookup");
     expect(reopened.candidates).toEqual([
       state === "confirmed"
-        ? { id: "3", text: "fixture" }
+        ? { id: "3", text: "another" }
         : {
             id: "3",
-            text: "fixture",
+            text: "another",
             save: { state: "unknown", message: expect.any(String) }
           }
     ]);
