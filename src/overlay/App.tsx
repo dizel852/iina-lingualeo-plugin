@@ -1,9 +1,7 @@
 import {
-  type ChangeEvent,
   Fragment,
   type MouseEvent,
   type PointerEvent,
-  type SubmitEvent,
   useCallback,
   useEffect,
   useId,
@@ -12,7 +10,9 @@ import {
   useState
 } from "react";
 
+import { CustomTranslation } from "./CustomTranslation";
 import { PronunciationButton } from "./PronunciationButton";
+import { crossIconPath, TranslationIcon } from "./TranslationIcon";
 import { positionPopup } from "./popup-position";
 import {
   type SubtitleCue,
@@ -200,25 +200,6 @@ function SubtitleWords({
   );
 }
 
-const checkIconPath = "m4 8 3 3 5-6";
-const crossIconPath = "m4 4 8 8m0-8-8 8";
-
-function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
-  const path =
-    status === "saved"
-      ? checkIconPath
-      : status === "unknown"
-        ? "M8 4v5m0 3h.01"
-        : "M3 8h10M8 3v10";
-  return (
-    <span className="translation-icon" aria-hidden="true">
-      <svg viewBox="0 0 16 16" aria-hidden="true">
-        <path d={path} />
-      </svg>
-    </span>
-  );
-}
-
 function translationLabel(
   text: string,
   status: CandidateSave["state"] | undefined,
@@ -326,10 +307,6 @@ function TranslationRow({
   );
 }
 
-function focusCustomInput(input: HTMLInputElement | null) {
-  input?.focus();
-}
-
 function TranslationList({
   lookup,
   signedIn,
@@ -340,7 +317,6 @@ function TranslationList({
   send: AppProps["send"];
 }) {
   const [submitted, setSubmitted] = useState<LookupView>();
-  const restoreAddFocus = useRef(false);
   const [draft, setDraft] = useState<string>();
   const [duplicate, setDuplicate] = useState(false);
   const customFinished = lookup.completedCandidateId === customTranslationId;
@@ -395,6 +371,8 @@ function TranslationList({
     !!lookup.saveUnavailable ||
     busy ||
     !!lookup.completedCandidateId;
+  const submitCustomDisabled =
+    !text || saveDisabled || customBlocked || tooLong;
 
   function submitTranslation(
     message: Extract<
@@ -415,13 +393,8 @@ function TranslationList({
     });
   }
 
-  function startCustomTranslation() {
-    setDraft("");
-  }
-
-  function confirmCustomTranslation(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!text || saveDisabled || customBlocked || tooLong) return;
+  function confirmCustomTranslation() {
+    if (submitCustomDisabled) return;
     if (hasSuggestedTranslation(lookup.candidates, text)) {
       setDuplicate(true);
       return;
@@ -433,36 +406,10 @@ function TranslationList({
     });
   }
 
-  const cancelCustomTranslation = useCallback(() => {
-    if (busy) return;
-    restoreAddFocus.current = true;
+  const updateCustomDraft = useCallback((value: string | undefined) => {
+    setDraft(value);
     setDuplicate(false);
-    setDraft(undefined);
-  }, [busy]);
-
-  useEffect(() => {
-    if (!editing) return;
-    function cancelFromKeyboard(event: KeyboardEvent) {
-      if (event.key !== "Escape" || event.isComposing) return;
-      event.stopPropagation();
-      event.preventDefault();
-      cancelCustomTranslation();
-    }
-    document.addEventListener("keydown", cancelFromKeyboard, true);
-    return () =>
-      document.removeEventListener("keydown", cancelFromKeyboard, true);
-  }, [editing, cancelCustomTranslation]);
-
-  function focusAddRow(button: HTMLButtonElement | null) {
-    if (!button || !restoreAddFocus.current) return;
-    restoreAddFocus.current = false;
-    button.focus();
-  }
-
-  function updateCustomDraft(event: ChangeEvent<HTMLInputElement>) {
-    setDraft(event.currentTarget.value);
-    setDuplicate(false);
-  }
+  }, []);
 
   return (
     <div className="translation-results">
@@ -479,71 +426,21 @@ function TranslationList({
             />
           ) : null
         )}
-        {!customFinished && (editing || signedIn) && (
-          <li>
-            {editing ? (
-              <form
-                className="translation-row"
-                data-state="editing"
-                onSubmit={confirmCustomTranslation}
-              >
-                <input
-                  ref={focusCustomInput}
-                  name="translation"
-                  aria-label="Custom translation"
-                  aria-invalid={duplicate || tooLong || undefined}
-                  aria-describedby={feedback ? feedbackId : undefined}
-                  data-clickable
-                  value={draft}
-                  readOnly={saveDisabled}
-                  onChange={updateCustomDraft}
-                />
-                <div className="custom-translation-actions">
-                  <button
-                    type="submit"
-                    data-clickable
-                    aria-label="Save"
-                    title="Save translation"
-                    disabled={!text || saveDisabled || customBlocked || tooLong}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d={checkIconPath} />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    data-clickable
-                    aria-label="Cancel"
-                    title="Cancel"
-                    disabled={busy}
-                    onClick={cancelCustomTranslation}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d={crossIconPath} />
-                    </svg>
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                ref={focusAddRow}
-                type="button"
-                data-clickable
-                className="translation-row"
-                data-state="empty"
-                disabled={saveDisabled}
-                onClick={startCustomTranslation}
-              >
-                <span className="translation-copy">Add own translation</span>
-                <TranslationIcon />
-              </button>
-            )}
-          </li>
-        )}
       </ul>
       <p id={feedbackId} className="save-feedback" role="status">
         {feedback}
       </p>
+      <CustomTranslation
+        visible={!customFinished && (editing || signedIn)}
+        draft={editing ? draft : undefined}
+        invalid={duplicate || tooLong}
+        feedbackId={feedback ? feedbackId : undefined}
+        busy={busy}
+        saveDisabled={saveDisabled}
+        submitDisabled={submitCustomDisabled}
+        onDraftChange={updateCustomDraft}
+        onSubmit={confirmCustomTranslation}
+      />
     </div>
   );
 }
