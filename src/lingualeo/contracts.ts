@@ -129,6 +129,7 @@ export function parseLookup(body: unknown): LookupResult {
 
     if (!translation) return [];
     const image = text(candidate.pic_url);
+    const { ut } = candidate;
     return [
       {
         id: String(index),
@@ -136,6 +137,7 @@ export function parseLookup(body: unknown): LookupResult {
         context: text(candidate.ctx),
         partOfSpeech: text(candidate.pos),
         imageUrl: image && isCandidateImage(image) ? image : undefined,
+        ...(ut === 1 || ut === null ? { inVocabulary: ut === 1 } : {}),
         sourceIds: {
           id: id(candidate.id),
           translationId: id(candidate.twordId)

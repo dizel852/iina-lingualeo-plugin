@@ -94,11 +94,37 @@ function hasSubtitleWords(text: string) {
 
 type ResultView = Extract<LookupView, { type: "result" }>;
 
+// Index by translation text: a member's row ID, null for absence, no entry for unknown.
+type VocabularyMembership = ReadonlyMap<string, string | null>;
+
+function indexVocabularyMembership({
+  candidates
+}: LookupResult): VocabularyMembership {
+  const rows = new Map<string, string | null>();
+
+  for (const { id, text, inVocabulary } of candidates) {
+    // A positive row wins over a conflicting or unknown duplicate.
+    if (rows.get(text) != null) continue;
+    if (inVocabulary === true) rows.set(text, id);
+    if (inVocabulary === false) rows.set(text, null);
+  }
+  return rows;
+}
+
 function buildLookupResult(
   lookupId: number,
   { expression, context, cueId, offsets }: Selection,
-  result: LookupResult
+  result: LookupResult,
+  membership: VocabularyMembership
 ): ResultView {
+  const candidates: ResultView["candidates"][number][] = [];
+
+  for (const { id, text } of result.candidates) {
+    const memberId = membership.get(text);
+
+    if (typeof memberId !== "string") candidates.push({ id, text });
+    else if (id === memberId) candidates.push({ id, text, inVocabulary: true });
+  }
   return {
     type: "result",
     lookupId,
@@ -106,7 +132,7 @@ function buildLookupResult(
     context,
     selection: { cueId, ...offsets },
     transcription: result.transcription,
-    candidates: result.candidates.map(({ id, text }) => ({ id, text }))
+    candidates
   };
 }
 
@@ -137,7 +163,7 @@ export function createOverlayController({
   let currentResult:
     | { view: ResultView; wordSetId: number | undefined }
     | undefined;
-  let savePending = false;
+  let pendingSaveKey: string | undefined;
   let saveStates = new Map<string, CandidateSave>();
 
   const isReady = () => readiness === "ready";
@@ -250,6 +276,53 @@ export function createOverlayController({
   const saveKey = ({ wordSetId, expression, translation }: VocabularyEntry) =>
     JSON.stringify([wordSetId, expression, translation]);
 
+  function clearRemovedSaves(
+    set: number,
+    expression: string,
+    membership: VocabularyMembership,
+    pendingKeyAtLookup: string | undefined
+  ) {
+    for (const [translation, memberId] of membership) {
+      if (memberId !== null) continue;
+      const key = saveKey({ wordSetId: set, expression, translation });
+
+      // An overlapping lookup may predate this entry's confirmed write.
+      if (key !== pendingKeyAtLookup && saveStates.get(key)?.state === "saved")
+        saveStates.delete(key);
+    }
+  }
+
+  function lookupRows(view: ResultView, set: number) {
+    const savedTexts = new Set<string>();
+    const completed = view.candidates.find(
+      ({ id }) => id === view.completedCandidateId
+    );
+
+    function visibleRow(candidate: ResultView["candidates"][number]) {
+      const { id, text } = candidate;
+      const save = saveStates.get(
+        saveKey({
+          wordSetId: set,
+          expression: view.expression,
+          translation: text
+        })
+      );
+
+      if (save?.state === "saved") {
+        // Keep the clicked row so the popup can still announce its save.
+        if (
+          savedTexts.has(text) ||
+          (completed?.text === text && completed.id !== id)
+        )
+          return [];
+        savedTexts.add(text);
+      }
+      return [save ? { ...candidate, save } : candidate];
+    }
+
+    return view.candidates.flatMap(visibleRow);
+  }
+
   function postResult() {
     if (!currentResult) return;
     const { view, wordSetId: set } = currentResult;
@@ -258,20 +331,8 @@ export function createOverlayController({
       state: {
         ...view,
         ...(set === undefined && { saveUnavailable: true }),
-        ...(savePending && { saving: true }),
-        candidates: view.candidates.map((candidate) => {
-          const save =
-            set === undefined
-              ? undefined
-              : saveStates.get(
-                  saveKey({
-                    wordSetId: set,
-                    expression: view.expression,
-                    translation: candidate.text
-                  })
-                );
-          return save ? { ...candidate, save } : candidate;
-        })
+        ...(pendingSaveKey !== undefined && { saving: true }),
+        candidates: set === undefined ? view.candidates : lookupRows(view, set)
       }
     });
   }
@@ -306,9 +367,33 @@ export function createOverlayController({
       postSession();
   }
 
+  function publishLookupResult(
+    lookupId: number,
+    selection: Selection,
+    result: LookupResult,
+    pendingKeyAtLookup: string | undefined
+  ) {
+    const set = destination();
+    const membership = indexVocabularyMembership(result);
+
+    if (set !== undefined)
+      clearRemovedSaves(
+        set,
+        selection.expression,
+        membership,
+        pendingKeyAtLookup
+      );
+    currentResult = {
+      view: buildLookupResult(lookupId, selection, result, membership),
+      wordSetId: set
+    };
+    postResult();
+  }
+
   async function requestLookup(selection: Selection) {
     const lookupId = ++lookupGeneration;
     const authGenerationAtRequest = authGeneration;
+    const pendingKeyAtLookup = pendingSaveKey;
     const { expression, cueId, offsets } = selection;
     const range = { cueId, ...offsets };
 
@@ -341,11 +426,7 @@ export function createOverlayController({
       );
       return;
     }
-    currentResult = {
-      view: buildLookupResult(lookupId, selection, reply.result),
-      wordSetId: destination()
-    };
-    postResult();
+    publishLookupResult(lookupId, selection, reply.result, pendingKeyAtLookup);
   }
 
   async function lookup({
@@ -423,7 +504,7 @@ export function createOverlayController({
     lookupId,
     candidateId
   }: Extract<OverlayMessage, { type: "save-translation" }>) {
-    if (savePending) return;
+    if (pendingSaveKey !== undefined) return;
     const result = revalidateSaveLookup(lookupId);
 
     if (result?.wordSetId === undefined || result.view.completedCandidateId)
@@ -438,18 +519,18 @@ export function createOverlayController({
       wordSetId: set
     };
     const states = saveStates;
-    const previous = states.get(saveKey(entry));
+    const key = saveKey(entry);
 
-    if (!canSaveCandidate(previous)) return;
+    if (!canSaveCandidate(states.get(key), candidate.inVocabulary)) return;
     let outcome: SaveResult["state"];
-    savePending = true;
+    pendingSaveKey = key;
     try {
       outcome = await persistTranslation(entry, states);
       // Lock the originating popup before any bridge update can fail.
       if (outcome !== "rejected") view.completedCandidateId = candidateId;
       revalidateSaveLookup(lookupId);
     } finally {
-      savePending = false;
+      pendingSaveKey = undefined;
     }
     postResult();
     if (isReady() && states === saveStates && outcome !== "confirmed")

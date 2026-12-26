@@ -183,7 +183,7 @@ function SubtitleWords({
             onPointerDown={(event) => startDragSelection(event, index)}
             onClick={(event) => selectWordFromKeyboard(event, index)}
           >
-            {cue.text.slice(start, end)}
+            <span>{cue.text.slice(start, end)}</span>
           </button>
         </Fragment>
       ))}
@@ -206,6 +206,22 @@ function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
       </svg>
     </span>
   );
+}
+
+function translationLabel(
+  text: string,
+  status: CandidateSave["state"] | undefined,
+  disabled: boolean,
+  membership: string | undefined
+) {
+  const label =
+    status === "saved"
+      ? `${text} — Saved to LinguaLeo`
+      : disabled
+        ? undefined
+        : `Save translation: ${text}`;
+
+  return membership ? `${label ?? text} — ${membership}` : label;
 }
 
 function TranslationList({
@@ -255,17 +271,14 @@ function TranslationList({
   function renderTranslation({
     id,
     text,
+    inVocabulary,
     save
   }: (typeof lookup.candidates)[number]) {
     const status = save?.state;
-    const saved = status === "saved";
-    const disabled = saveDisabled || !canSaveCandidate(save);
+    const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
+    const disabled = saveDisabled || !canSaveCandidate(save, inVocabulary);
     const title = save && "message" in save ? save.message : undefined;
-    const label = saved
-      ? `${text} — Saved to LinguaLeo`
-      : disabled
-        ? undefined
-        : `Save translation: ${text}`;
+    const membership = inVocabulary ? "In vocabulary" : undefined;
 
     return (
       <li key={id}>
@@ -273,15 +286,17 @@ function TranslationList({
           type="button"
           data-clickable
           className="translation-row"
-          data-state={status}
+          data-state={appearance}
           disabled={disabled}
-          aria-label={label}
+          aria-label={translationLabel(text, status, disabled, membership)}
           title={title}
           onClick={() => saveTranslation(id)}
         >
           {text}
-          {(!disabled || saved || status === "unknown") && (
-            <TranslationIcon status={status} />
+          {(!disabled ||
+            appearance === "saved" ||
+            appearance === "unknown") && (
+            <TranslationIcon status={appearance} />
           )}
         </button>
       </li>
