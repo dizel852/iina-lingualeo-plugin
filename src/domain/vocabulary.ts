@@ -9,6 +9,7 @@ export interface TranslationCandidate {
   readonly context?: string;
   readonly partOfSpeech?: string;
   readonly imageUrl?: string;
+  readonly inVocabulary?: boolean;
   readonly sourceIds?: {
     readonly id?: string;
     readonly translationId?: string;

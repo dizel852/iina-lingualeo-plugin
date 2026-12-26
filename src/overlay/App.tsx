@@ -208,6 +208,22 @@ function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
   );
 }
 
+function translationLabel(
+  text: string,
+  status: CandidateSave["state"] | undefined,
+  disabled: boolean,
+  membership: string | undefined
+) {
+  const label =
+    status === "saved"
+      ? `${text} — Saved to LinguaLeo`
+      : disabled
+        ? undefined
+        : `Save translation: ${text}`;
+
+  return membership ? `${label ?? text} — ${membership}` : label;
+}
+
 function TranslationList({
   lookup,
   signedIn,
@@ -255,17 +271,14 @@ function TranslationList({
   function renderTranslation({
     id,
     text,
+    inVocabulary,
     save
   }: (typeof lookup.candidates)[number]) {
     const status = save?.state;
     const saved = status === "saved";
     const disabled = saveDisabled || !canSaveCandidate(save);
     const title = save && "message" in save ? save.message : undefined;
-    const label = saved
-      ? `${text} — Saved to LinguaLeo`
-      : disabled
-        ? undefined
-        : `Save translation: ${text}`;
+    const membership = inVocabulary ? "In vocabulary" : undefined;
 
     return (
       <li key={id}>
@@ -275,11 +288,17 @@ function TranslationList({
           className="translation-row"
           data-state={status}
           disabled={disabled}
-          aria-label={label}
+          aria-label={translationLabel(text, status, disabled, membership)}
           title={title}
           onClick={() => saveTranslation(id)}
         >
-          {text}
+          {membership ? (
+            <span aria-hidden="true">
+              {text} — <small>{membership}</small>
+            </span>
+          ) : (
+            text
+          )}
           {(!disabled || saved || status === "unknown") && (
             <TranslationIcon status={status} />
           )}

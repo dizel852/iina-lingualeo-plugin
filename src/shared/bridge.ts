@@ -52,7 +52,12 @@ export type LookupView =
       saveUnavailable?: true;
       saving?: true;
       completedCandidateId?: string;
-      candidates: readonly { id: string; text: string; save?: CandidateSave }[];
+      candidates: readonly {
+        id: string;
+        text: string;
+        inVocabulary?: true;
+        save?: CandidateSave;
+      }[];
     };
 
 export type MainMessage =
@@ -178,6 +183,7 @@ function isLookup(value: unknown): value is LookupView {
         record(row) &&
         typeof row.id === "string" &&
         typeof row.text === "string" &&
+        (row.inVocabulary === undefined || row.inVocabulary === true) &&
         (row.save === undefined || isCandidateSave(row.save))
     )
   );

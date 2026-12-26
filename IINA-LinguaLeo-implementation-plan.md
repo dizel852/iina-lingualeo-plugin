@@ -272,7 +272,7 @@ Parsing and normalization:
 - Map the chosen candidate's `tr`, `value`, or `translate_value` (document precedence and handle empty values) to the domain translation. Do not silently save a different candidate.
 - Top-level `translation` may be used as a fallback display if candidate list is missing, provided the user explicitly chooses it and the save contract permits it.
 - Display `transcription` and optional part of speech; pronunciation and remote images are optional. If implementing images/audio, validate HTTPS host allowlist and handle missing assets; never auto-play.
-- `is_user` and `ut` look like user-membership/selection indicators, but their semantics are unconfirmed. Do not treat them as reliable duplicate detection until verified via before/after lookup for a word known to be in the account.
+- The account owner observed `translate[].ut: 1` for translations in their vocabulary and `null` for translations not in it. Missing or unexpected values mean membership is unknown. This is account-level membership, not confirmation of a save to a specific word set. `is_user` remains unverified. See [lookup vocabulary membership](docs/api-contracts.md#lookup-vocabulary-membership) for how this affects the popup.
 - Capture original clicked expression and original cue independently of any lemma returned by the API. Default to saving the original expression; lemma mode, if desired, must be explicit and tested.
 
 ### 4.3 Add to vocabulary (remote mutation)

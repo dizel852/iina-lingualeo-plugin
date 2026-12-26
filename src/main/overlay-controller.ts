@@ -94,11 +94,32 @@ function hasSubtitleWords(text: string) {
 
 type ResultView = Extract<LookupView, { type: "result" }>;
 
+function vocabularyRows({ candidates }: LookupResult) {
+  const rows = new Map<string, string | null>();
+
+  for (const { id, text, inVocabulary } of candidates) {
+    // A positive row wins over a conflicting or unknown duplicate.
+    if (rows.get(text) != null) continue;
+    if (inVocabulary === true) rows.set(text, id);
+    if (inVocabulary === false) rows.set(text, null);
+  }
+  return rows;
+}
+
 function buildLookupResult(
   lookupId: number,
   { expression, context, cueId, offsets }: Selection,
-  result: LookupResult
+  result: LookupResult,
+  membership: ReturnType<typeof vocabularyRows>
 ): ResultView {
+  const candidates: ResultView["candidates"][number][] = [];
+
+  for (const { id, text } of result.candidates) {
+    const memberId = membership.get(text);
+
+    if (typeof memberId !== "string") candidates.push({ id, text });
+    else if (id === memberId) candidates.push({ id, text, inVocabulary: true });
+  }
   return {
     type: "result",
     lookupId,
@@ -106,7 +127,7 @@ function buildLookupResult(
     context,
     selection: { cueId, ...offsets },
     transcription: result.transcription,
-    candidates: result.candidates.map(({ id, text }) => ({ id, text }))
+    candidates
   };
 }
 
@@ -250,6 +271,19 @@ export function createOverlayController({
   const saveKey = ({ wordSetId, expression, translation }: VocabularyEntry) =>
     JSON.stringify([wordSetId, expression, translation]);
 
+  function clearRemovedSaves(
+    set: number,
+    expression: string,
+    membership: ReturnType<typeof vocabularyRows>
+  ) {
+    for (const [translation, memberId] of membership) {
+      if (memberId !== null) continue;
+      const key = saveKey({ wordSetId: set, expression, translation });
+
+      if (saveStates.get(key)?.state === "saved") saveStates.delete(key);
+    }
+  }
+
   function lookupRows(view: ResultView, set: number) {
     const savedTexts = new Set<string>();
     const completed = view.candidates.find(
@@ -325,9 +359,29 @@ export function createOverlayController({
       postSession();
   }
 
+  function publishLookupResult(
+    lookupId: number,
+    selection: Selection,
+    result: LookupResult,
+    savePendingAtRequest: boolean
+  ) {
+    const set = destination();
+    const membership = vocabularyRows(result);
+
+    // An overlapping lookup may predate a write that has just been confirmed.
+    if (set !== undefined && !savePendingAtRequest)
+      clearRemovedSaves(set, selection.expression, membership);
+    currentResult = {
+      view: buildLookupResult(lookupId, selection, result, membership),
+      wordSetId: set
+    };
+    postResult();
+  }
+
   async function requestLookup(selection: Selection) {
     const lookupId = ++lookupGeneration;
     const authGenerationAtRequest = authGeneration;
+    const savePendingAtRequest = savePending;
     const { expression, cueId, offsets } = selection;
     const range = { cueId, ...offsets };
 
@@ -360,11 +414,12 @@ export function createOverlayController({
       );
       return;
     }
-    currentResult = {
-      view: buildLookupResult(lookupId, selection, reply.result),
-      wordSetId: destination()
-    };
-    postResult();
+    publishLookupResult(
+      lookupId,
+      selection,
+      reply.result,
+      savePendingAtRequest
+    );
   }
 
   async function lookup({

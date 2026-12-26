@@ -105,6 +105,29 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
   ]);
 });
 
+test("authenticated lookup preserves membership on each duplicate translation", async () => {
+  const { client, send } = setup();
+  await client.authenticate("email", "password");
+  send.mockResolvedValueOnce(
+    reply({
+      status: "ok",
+      translate: [
+        { tr: entry.translation, ut: 1 },
+        { tr: entry.translation, ut: null },
+        { tr: entry.translation }
+      ]
+    })
+  );
+
+  const { candidates } = await client.lookup(entry.expression, pair);
+  expect(candidates).toMatchObject([
+    { id: "0", text: entry.translation, inVocabulary: true },
+    { id: "1", text: entry.translation, inVocabulary: false },
+    { id: "2", text: entry.translation }
+  ]);
+  expect(candidates[2]).not.toHaveProperty("inVocabulary");
+});
+
 test.each([
   {},
   { translate: [] },

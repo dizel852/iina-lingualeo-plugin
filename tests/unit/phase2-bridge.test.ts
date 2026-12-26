@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { SubtitleCue } from "../../src/domain/subtitle";
 import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
+import type { LookupResult } from "../../src/lingualeo/contracts";
 import { ApiError } from "../../src/lingualeo/transport";
 import { createOverlayController } from "../../src/main/overlay-controller";
 import {
@@ -30,11 +31,13 @@ function setup() {
   const session = vi.fn((): "signed-in" | "signed-out" => "signed-out");
   const signIn = vi.fn(async () => {});
   const signOut = vi.fn();
-  const lookup = vi.fn(async (_text: string) => ({
-    candidates: [
-      { id: "1", text: "fixture", imageUrl: "private image metadata" }
-    ]
-  }));
+  const lookup = vi.fn(
+    async (_text: string): Promise<LookupResult> => ({
+      candidates: [
+        { id: "1", text: "fixture", imageUrl: "private image metadata" }
+      ]
+    })
+  );
   const add = vi.fn(
     async (_entry: VocabularyEntry): Promise<SaveResult> => ({
       state: "confirmed"
@@ -685,6 +688,71 @@ test("reopening a lookup shows one saved row when a fresh response repeats the t
   ]);
 });
 
+test.each(["confirmed", "unknown"] as const)(
+  "a fresh lookup reconciles vocabulary membership after a %s write",
+  async function reopenAfterWrite(state) {
+    const { controller, send, cue, lookup, add, wordSetId } =
+      await setupSignedInCue("Hello");
+    const selection = select(cue, 0, 5);
+    wordSetId.mockReturnValue(42);
+    lookup.mockResolvedValue({
+      candidates: [
+        { id: "0", text: "fixture", inVocabulary: false },
+        { id: "1", text: "fixture", inVocabulary: true },
+        { id: "2", text: "fixture", inVocabulary: true }
+      ]
+    });
+    await controller.receive(selection);
+    expect(lookupUpdates(send).at(-1)).toMatchObject({
+      candidates: [{ id: "1", text: "fixture", inVocabulary: true }]
+    });
+    await controller.receive({ type: "close-lookup" });
+    await controller.receive(selection);
+    const initial = lookupUpdates(send).at(-1);
+
+    if (initial?.type !== "result") throw Error("missing reopened lookup");
+    expect(initial.candidates).toEqual([
+      { id: "1", text: "fixture", inVocabulary: true }
+    ]);
+    add.mockResolvedValueOnce(
+      state === "confirmed" ? { state } : { state, reason: "timeout" }
+    );
+    await controller.receive({
+      type: "save-translation",
+      lookupId: initial.lookupId,
+      candidateId: "1"
+    });
+    expect(add).toHaveBeenCalledExactlyOnceWith({
+      expression: "Hello",
+      translation: "fixture",
+      wordSetId: 42
+    });
+    await controller.receive({ type: "close-lookup" });
+    lookup.mockResolvedValueOnce({
+      candidates: [{ id: "3", text: "fixture", inVocabulary: false }]
+    });
+    await controller.receive(selection);
+    const reopened = lookupUpdates(send).at(-1);
+
+    if (reopened?.type !== "result") throw Error("missing reopened lookup");
+    expect(reopened.candidates).toEqual([
+      state === "confirmed"
+        ? { id: "3", text: "fixture" }
+        : {
+            id: "3",
+            text: "fixture",
+            save: { state: "unknown", message: expect.any(String) }
+          }
+    ]);
+    await controller.receive({
+      type: "save-translation",
+      lookupId: reopened.lookupId,
+      candidateId: "3"
+    });
+    expect(add).toHaveBeenCalledTimes(state === "confirmed" ? 2 : 1);
+  }
+);
+
 test("an uncertain write locks the lookup even if publishing session status fails", async () => {
   const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("How are you?");
@@ -793,6 +861,36 @@ function deferSave(add: ReturnType<typeof setup>["add"]) {
   );
   return { resolve };
 }
+
+test("a lookup started during a save cannot erase its later confirmation", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("Hello");
+  const selection = select(cue, 0, 5);
+  wordSetId.mockReturnValue(42);
+  await controller.receive(selection);
+  const initial = lookupUpdates(send).at(-1);
+
+  if (initial?.type !== "result") throw Error("missing initial lookup");
+  const pendingSave = deferSave(add);
+  const saving = controller.receive({
+    type: "save-translation",
+    lookupId: initial.lookupId,
+    candidateId: "1"
+  });
+  await controller.receive({ type: "close-lookup" });
+  const pendingLookup = deferLookup(lookup);
+  const reopening = controller.receive(selection);
+  pendingSave.resolve({ state: "confirmed" });
+  await saving;
+  pendingLookup.resolve({
+    candidates: [{ id: "1", text: "fixture", inVocabulary: false }]
+  });
+  await reopening;
+
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [{ id: "1", save: { state: "saved" } }]
+  });
+});
 
 test.each(["dismissal", "account change", "word-set change"] as const)(
   "a pending save leaves no stale popup after %s",
