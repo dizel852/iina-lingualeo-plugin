@@ -4,6 +4,9 @@ Look up translations for English subtitles and save a chosen translation to Ling
 
 ## Language
 
+**Custom Translation**:
+A translation the user supplies for a subtitle word or phrase instead of choosing a LinguaLeo suggestion.
+
 **Pronunciation Audio**:
 A LinguaLeo recording of the English word or phrase looked up from the subtitles, distinct from its written phonetic transcription.
 

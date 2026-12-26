@@ -234,6 +234,7 @@ button:focus-visible {
 
 .translation-row {
   appearance: none;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 2rem;
   gap: 1rem;
@@ -282,6 +283,61 @@ button:focus-visible {
   background-color: #293d30;
 }
 
+.translation-row[data-state="empty"] {
+  color: #b9bdc4;
+}
+
+.translation-row[data-state="editing"] {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  cursor: default;
+}
+
+.translation-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding-block: 0;
+  padding-inline: 0.35em;
+  border: 0;
+  border-radius: 3px;
+  background: rgb(255 255 255 / 8%);
+  color: inherit;
+  font: inherit;
+}
+
+.custom-translation-actions {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.custom-translation-actions button {
+  appearance: none;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 8%);
+  color: #b9bdc4;
+  cursor: pointer;
+}
+
+.custom-translation-actions button[type="submit"] {
+  color: #81c784;
+}
+
+.custom-translation-actions button:enabled:hover {
+  background: rgb(255 255 255 / 16%);
+}
+
+.custom-translation-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .translation-row:focus-visible {
   outline-offset: -2px;
 }
@@ -298,11 +354,13 @@ button:focus-visible {
 /* IINA checks data-clickable only on the element directly under the pointer. */
 .word > span,
 .translation-copy,
-:is(.translation-row, .close-translation, .pronunciation-button) > [aria-hidden] {
+:is(.translation-row, .close-translation, .pronunciation-button) > [aria-hidden],
+.custom-translation-actions button > svg {
   pointer-events: none;
 }
 
-:is(.translation-icon, .close-translation) > svg {
+:is(.translation-icon, .close-translation) > svg,
+.custom-translation-actions button > svg {
   width: 1rem;
   height: 1rem;
   fill: none;
@@ -341,7 +399,8 @@ button:focus-visible {
 }
 
 @media (hover: hover) {
-  .translation-row:enabled:not(:hover, :focus-visible) .translation-icon {
+  .translation-row:enabled:not([data-state="empty"], :hover, :focus-visible)
+    .translation-icon {
     visibility: hidden;
   }
 }

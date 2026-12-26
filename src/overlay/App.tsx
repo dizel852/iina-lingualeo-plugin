@@ -1,6 +1,8 @@
 import {
   Fragment,
+  type ChangeEvent,
   type MouseEvent,
+  type SubmitEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -18,7 +20,10 @@ import {
   canSaveCandidate,
   type CandidateSave,
   type CueRange,
+  customTranslationId,
+  hasSuggestedTranslation,
   type LookupView,
+  maxCustomTranslationLength,
   type OverlayMessage,
   type SessionState
 } from "../shared/bridge";
@@ -194,10 +199,13 @@ function SubtitleWords({
   );
 }
 
+const checkIconPath = "m4 8 3 3 5-6";
+const crossIconPath = "m4 4 8 8m0-8-8 8";
+
 function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
   const path =
     status === "saved"
-      ? "m4 8 3 3 5-6"
+      ? checkIconPath
       : status === "unknown"
         ? "M8 4v5m0 3h.01"
         : "M3 8h10M8 3v10";
@@ -317,6 +325,10 @@ function TranslationRow({
   );
 }
 
+function focusCustomInput(input: HTMLInputElement | null) {
+  input?.focus();
+}
+
 function TranslationList({
   lookup,
   signedIn,
@@ -326,12 +338,45 @@ function TranslationList({
   signedIn: boolean;
   send: AppProps["send"];
 }) {
-  const submitted = useRef<LookupView>(undefined);
+  const [submitted, setSubmitted] = useState<LookupView>();
+  const restoreAddFocus = useRef(false);
+  const [draft, setDraft] = useState<string>();
+  const [duplicate, setDuplicate] = useState(false);
+  const customFinished = lookup.completedCandidateId === customTranslationId;
+  const editing = draft !== undefined && !lookup.completedCandidateId;
+  const text = draft?.trim();
+  const attemptedCustom = lookup.candidates.find(
+    (row) => row.id === customTranslationId && row.text === text
+  );
+  const customBlocked = !canSaveCandidate(attemptedCustom?.save, undefined);
+  const tooLong = (text?.length ?? 0) > maxCustomTranslationLength;
+  const busy = submitted === lookup || !!lookup.saving;
+  const feedbackId = useId();
+
+  function customFeedback() {
+    if (!editing) return;
+    if (duplicate) return "That translation is already in the list.";
+    if (tooLong)
+      return `Use ${maxCustomTranslationLength} characters or fewer.`;
+    if (attemptedCustom?.save?.state === "saved")
+      return `Previously saved to LinguaLeo: ${attemptedCustom.text}`;
+  }
+
+  function saveErrors() {
+    const errors = new Set<string>();
+    for (const row of lookup.candidates) {
+      if (row.id === customTranslationId && (!editing || text !== row.text))
+        continue;
+      if (row.save && "message" in row.save)
+        errors.add(`${row.text}: ${row.save.message}`);
+    }
+    return [...errors].join(" ");
+  }
 
   function saveFeedback() {
     if (lookup.saveUnavailable)
       return "Set a destination word-set ID in plugin Preferences to save.";
-    if (lookup.saving) return "Saving translation…";
+    if (busy) return "Saving translation…";
     const completed = lookup.candidates.find(
       ({ id }) => id === lookup.completedCandidateId
     );
@@ -340,33 +385,90 @@ function TranslationList({
       return `Saved to LinguaLeo: ${completed.text}`;
     if (completed?.save?.state === "unknown")
       return `${completed.text}: ${completed.save.message}`;
-    const errors = new Set(
-      lookup.candidates.flatMap(({ text, save }) =>
-        save && "message" in save ? [`${text}: ${save.message}`] : []
-      )
-    );
-    return [...errors].join(" ");
+    return customFeedback() ?? saveErrors();
   }
 
   const feedback = saveFeedback();
   const saveDisabled =
     !signedIn ||
     !!lookup.saveUnavailable ||
-    !!lookup.saving ||
+    busy ||
     !!lookup.completedCandidateId;
 
+  function submitTranslation(
+    message: Extract<
+      OverlayMessage,
+      { type: "save-translation" | "save-custom-translation" }
+    >
+  ) {
+    if (saveDisabled) return;
+    setSubmitted(lookup);
+    send(message);
+  }
+
   function saveTranslation(candidateId: string) {
-    if (submitted.current === lookup) return;
-    submitted.current = lookup;
-    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
+    submitTranslation({
+      type: "save-translation",
+      lookupId: lookup.lookupId,
+      candidateId
+    });
+  }
+
+  function startCustomTranslation() {
+    setDraft("");
+  }
+
+  function confirmCustomTranslation(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text || saveDisabled || customBlocked || tooLong) return;
+    if (hasSuggestedTranslation(lookup.candidates, text)) {
+      setDuplicate(true);
+      return;
+    }
+    submitTranslation({
+      type: "save-custom-translation",
+      lookupId: lookup.lookupId,
+      text
+    });
+  }
+
+  const cancelCustomTranslation = useCallback(() => {
+    if (busy) return;
+    restoreAddFocus.current = true;
+    setDuplicate(false);
+    setDraft(undefined);
+  }, [busy]);
+
+  useEffect(() => {
+    if (!editing) return;
+    function cancelFromKeyboard(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.isComposing) return;
+      event.stopPropagation();
+      event.preventDefault();
+      cancelCustomTranslation();
+    }
+    document.addEventListener("keydown", cancelFromKeyboard, true);
+    return () =>
+      document.removeEventListener("keydown", cancelFromKeyboard, true);
+  }, [editing, cancelCustomTranslation]);
+
+  function focusAddRow(button: HTMLButtonElement | null) {
+    if (!button || !restoreAddFocus.current) return;
+    restoreAddFocus.current = false;
+    button.focus();
+  }
+
+  function updateCustomDraft(event: ChangeEvent<HTMLInputElement>) {
+    setDraft(event.currentTarget.value);
+    setDuplicate(false);
   }
 
   return (
     <div className="translation-results">
-      {lookup.candidates.length ? (
-        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
-        <ul className="translations" role="list">
-          {lookup.candidates.map((candidate) => (
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none. */}
+      <ul className="translations" role="list">
+        {lookup.candidates.map((candidate) =>
+          candidate.id !== customTranslationId || customFinished ? (
             <TranslationRow
               key={candidate.id}
               candidate={candidate}
@@ -374,12 +476,71 @@ function TranslationList({
               saveDisabled={saveDisabled}
               saveTranslation={saveTranslation}
             />
-          ))}
-        </ul>
-      ) : (
-        <p role="status">No translations found.</p>
-      )}
-      <p className="save-feedback" role="status">
+          ) : null
+        )}
+        {!customFinished && (editing || signedIn) && (
+          <li>
+            {editing ? (
+              <form
+                className="translation-row"
+                data-state="editing"
+                onSubmit={confirmCustomTranslation}
+              >
+                <input
+                  ref={focusCustomInput}
+                  name="translation"
+                  aria-label="Custom translation"
+                  aria-invalid={duplicate || tooLong || undefined}
+                  aria-describedby={feedback ? feedbackId : undefined}
+                  data-clickable
+                  value={draft}
+                  readOnly={saveDisabled}
+                  onChange={updateCustomDraft}
+                />
+                <div className="custom-translation-actions">
+                  <button
+                    type="submit"
+                    data-clickable
+                    aria-label="Save"
+                    title="Save translation"
+                    disabled={!text || saveDisabled || customBlocked || tooLong}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d={checkIconPath} />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    data-clickable
+                    aria-label="Cancel"
+                    title="Cancel"
+                    disabled={busy}
+                    onClick={cancelCustomTranslation}
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d={crossIconPath} />
+                    </svg>
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                ref={focusAddRow}
+                type="button"
+                data-clickable
+                className="translation-row"
+                data-state="empty"
+                disabled={saveDisabled}
+                onClick={startCustomTranslation}
+              >
+                <span className="translation-copy">Add own translation</span>
+                <TranslationIcon />
+              </button>
+            )}
+          </li>
+        )}
+      </ul>
+      <p id={feedbackId} className="save-feedback" role="status">
         {feedback}
       </p>
     </div>
@@ -506,7 +667,7 @@ function LookupHeader({
         onClick={onClose}
       >
         <svg viewBox="0 0 16 16" aria-hidden="true">
-          <path d="m4 4 8 8m0-8-8 8" />
+          <path d={crossIconPath} />
         </svg>
       </button>
     </header>
@@ -562,7 +723,7 @@ export function App({
   useEffect(() => {
     if (!popupOpen) return;
     function onEscape(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
+      if (event.key !== "Escape" || event.isComposing) return;
       event.preventDefault();
       closeLookupFromKeyboard();
     }

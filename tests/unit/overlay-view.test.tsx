@@ -4,7 +4,8 @@ import { App } from "../../src/overlay/App";
 import {
   decodeMainMessage,
   encodeMainMessage,
-  type LookupView
+  type LookupView,
+  type SessionState
 } from "../../src/shared/bridge";
 
 const cue = {
@@ -21,9 +22,9 @@ const result = {
   selection
 } as const;
 
-function render(lookup: LookupView) {
+function render(lookup: LookupView, session: SessionState = "signed-in") {
   return renderToStaticMarkup(
-    <App cue={cue} session="signed-in" lookup={lookup} send={vi.fn()} />
+    <App cue={cue} session={session} lookup={lookup} send={vi.fn()} />
   );
 }
 
@@ -146,7 +147,9 @@ test("translation rows are the only save actions, with feedback and a popup-wide
     );
   }
   const empty = render({ ...lookup, candidates: [], saveUnavailable: true });
-  expect(empty).toContain("No translations found.");
+  expect(empty).toContain(
+    'disabled=""><span class="translation-copy">Add own translation'
+  );
   expect(empty).toContain("Set a destination word-set ID");
   const completed = render({
     ...lookup,
@@ -180,6 +183,34 @@ test("translation rows are the only save actions, with feedback and a popup-wide
       ]
     })
   ).toContain('role="status">Как дела?: Check your vocabulary.');
+});
+
+test("offers one custom row at the bottom, including in empty lookups", () => {
+  const html = render({
+    ...result,
+    candidates: [{ id: "0", text: "Как дела?", inVocabulary: true }]
+  });
+  expect(html).toMatch(/Как дела\?.*Add own translation.*<\/ul>/);
+  expect(render({ ...result, candidates: [] })).toMatch(
+    /<ul[^>]*><li><button[^>]*>.*Add own translation.*<\/ul>/
+  );
+  expect(render({ type: "error", message: "Lookup failed." })).not.toContain(
+    "Add own translation"
+  );
+  expect(render({ ...result, candidates: [] }, "signed-out")).not.toContain(
+    "Add own translation"
+  );
+});
+
+test("a confirmed custom translation replaces the add action with a saved row", () => {
+  const html = render({
+    ...result,
+    candidates: [{ id: "custom", text: "Как дела?", save: { state: "saved" } }],
+    completedCandidateId: "custom"
+  });
+  expect(html).not.toContain("Add own translation");
+  expect(html).toContain('data-state="saved" disabled=""');
+  expect(html).toContain('role="status">Saved to LinguaLeo: Как дела?');
 });
 
 test("shows usage examples inside their rows and highlights whole source matches", () => {
