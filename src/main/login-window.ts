@@ -3,7 +3,7 @@ import {
   loginInput,
   loginOutput,
   parseLoginMessage
-} from "../shared/login-bridge";
+} from "@/shared/login-bridge";
 
 export type LoginWindow = Pick<
   IINA.API.StandaloneWindow,

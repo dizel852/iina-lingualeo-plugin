@@ -8,6 +8,7 @@ async function bundle(entry: string, name: string, output: string) {
   await build({
     configFile: false,
     publicDir: false,
+    resolve: { tsconfigPaths: true },
     define: { "process.env.NODE_ENV": JSON.stringify("production") },
     build: {
       target: "safari16.4",

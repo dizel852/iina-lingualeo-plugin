@@ -1,15 +1,15 @@
-import { createLinguaLeoClient } from "../lingualeo/client";
-import {
-  encodeMainMessage,
-  overlayInput,
-  overlayOutput,
-  type SessionState
-} from "../shared/bridge";
 import { createIinaTransport } from "./iina-transport";
 import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
+import { createLinguaLeoClient } from "@/lingualeo/client";
+import {
+  encodeMainMessage,
+  overlayInput,
+  overlayOutput,
+  type SessionState
+} from "@/shared/bridge";
 
 declare global {
   namespace IINA.API {

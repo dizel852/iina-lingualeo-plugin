@@ -2,7 +2,7 @@ import {
   type LoginMessage,
   loginInput,
   loginOutput
-} from "../shared/login-bridge";
+} from "@/shared/login-bridge";
 import "./style.css";
 
 const bridge = (

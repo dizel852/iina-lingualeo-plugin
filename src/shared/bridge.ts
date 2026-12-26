@@ -1,5 +1,5 @@
-import { maxCueLength, type SubtitleCue } from "../domain/subtitle";
 import { isPronunciationUrl } from "./pronunciation";
+import { maxCueLength, type SubtitleCue } from "@/domain/subtitle";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";

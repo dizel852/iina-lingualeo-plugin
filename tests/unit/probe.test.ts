@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
 
 import { type ProbeIO, runProbe } from "../../scripts/probe-session";
-import { createLinguaLeoClient } from "../../src/lingualeo/client";
-import type { Transport } from "../../src/lingualeo/transport";
 import fixtures from "../fixtures/lingualeo.json";
+import { createLinguaLeoClient } from "@/lingualeo/client";
+import type { Transport } from "@/lingualeo/transport";
 
 function setup(answers: string[]) {
   const io: ProbeIO = {

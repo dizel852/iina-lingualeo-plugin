@@ -1,9 +1,9 @@
 import { inspect } from "node:util";
 
-import type { VocabularyEntry } from "../src/domain/vocabulary";
-import type { createLinguaLeoClient } from "../src/lingualeo/client";
-import { type LookupResult, savePayload } from "../src/lingualeo/contracts";
-import { ApiError } from "../src/lingualeo/transport";
+import type { VocabularyEntry } from "@/domain/vocabulary";
+import type { createLinguaLeoClient } from "@/lingualeo/client";
+import { type LookupResult, savePayload } from "@/lingualeo/contracts";
+import { ApiError } from "@/lingualeo/transport";
 
 export interface ProbeIO {
   ask(label: string, secret?: boolean): Promise<string>;

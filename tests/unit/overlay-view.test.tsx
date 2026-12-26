@@ -2,13 +2,13 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { expect, test, vi } from "vitest";
 
-import { App } from "../../src/overlay/App";
+import { App } from "@/overlay/App";
 import {
   decodeMainMessage,
   encodeMainMessage,
   type LookupView,
   type SessionState
-} from "../../src/shared/bridge";
+} from "@/shared/bridge";
 
 const cue = {
   id: "1",

@@ -1,16 +1,16 @@
 import { expect, test, vi } from "vitest";
 
-import type { SubtitleCue } from "../../src/domain/subtitle";
-import type { SaveResult, VocabularyEntry } from "../../src/domain/vocabulary";
-import { type LookupResult, parseLookup } from "../../src/lingualeo/contracts";
-import { ApiError } from "../../src/lingualeo/transport";
-import { createOverlayController } from "../../src/main/overlay-controller";
+import type { SubtitleCue } from "@/domain/subtitle";
+import type { SaveResult, VocabularyEntry } from "@/domain/vocabulary";
+import { type LookupResult, parseLookup } from "@/lingualeo/contracts";
+import { ApiError } from "@/lingualeo/transport";
+import { createOverlayController } from "@/main/overlay-controller";
 import {
   decodeMainMessage,
   encodeMainMessage,
   type MainMessage,
   parseOverlayMessage
-} from "../../src/shared/bridge";
+} from "@/shared/bridge";
 
 function actualCue(messages: [MainMessage][]) {
   return messages.flatMap(([message]) =>
