@@ -243,6 +243,12 @@ button:focus-visible {
   transition: color 150ms;
 }
 
+@media (hover: hover) {
+  .translation-row:enabled:not(:is(:hover, :focus-visible)) .translation-icon {
+    visibility: hidden;
+  }
+}
+
 .translation-row[data-state="saved"] .translation-icon {
   color: #81c784;
 }
