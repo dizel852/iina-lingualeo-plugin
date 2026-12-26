@@ -248,7 +248,7 @@ button:focus-visible {
 }
 
 @media (hover: hover) {
-  .translation-row:enabled:not(:is(:hover, :focus-visible)) .translation-icon {
+  .translation-row:enabled:not(:hover, :focus-visible) .translation-icon {
     visibility: hidden;
   }
 }
