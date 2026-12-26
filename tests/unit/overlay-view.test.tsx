@@ -127,7 +127,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   ).toContain('role="status">Как дела?: Check your vocabulary.');
 });
 
-test("shows vocabulary membership without changing save eligibility or feedback", () => {
+test("uses the saved style for vocabulary membership without changing save eligibility or feedback", () => {
   const lookup = {
     ...result,
     candidates: [
@@ -149,10 +149,12 @@ test("shows vocabulary membership without changing save eligibility or feedback"
   } as const;
   const html = render(lookup);
   expect(html).toContain(
-    'class="translation-row" aria-label="Save translation: Как дела? — In vocabulary"'
+    'data-state="saved" aria-label="Save translation: Как дела? — In vocabulary">Как дела?<span class="translation-icon"'
   );
   expect(html).toContain('aria-label="Save translation: Как вы?">Как вы?');
-  expect(html.match(/>In vocabulary</g)).toHaveLength(3);
+  expect(html).not.toContain(">In vocabulary<");
+  expect(html.match(/d="m4 8 3 3 5-6"/g)).toHaveLength(2);
+  expect(html).toContain('d="M8 4v5m0 3h.01"');
   expect(html).toContain(
     'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo — In vocabulary"'
   );
@@ -165,7 +167,7 @@ test("shows vocabulary membership without changing save eligibility or feedback"
   const unknown = render({ ...lookup, completedCandidateId: "3" });
   expect(unknown).toContain('role="status">Как жизнь?: Check your vocabulary.');
   expect(unknown).toContain(
-    'class="translation-row" disabled="" aria-label="Как дела? — In vocabulary"'
+    'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary"'
   );
 });
 

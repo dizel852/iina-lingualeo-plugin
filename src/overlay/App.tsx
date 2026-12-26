@@ -275,7 +275,7 @@ function TranslationList({
     save
   }: (typeof lookup.candidates)[number]) {
     const status = save?.state;
-    const saved = status === "saved";
+    const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
     const disabled = saveDisabled || !canSaveCandidate(save);
     const title = save && "message" in save ? save.message : undefined;
     const membership = inVocabulary ? "In vocabulary" : undefined;
@@ -286,21 +286,17 @@ function TranslationList({
           type="button"
           data-clickable
           className="translation-row"
-          data-state={status}
+          data-state={appearance}
           disabled={disabled}
           aria-label={translationLabel(text, status, disabled, membership)}
           title={title}
           onClick={() => saveTranslation(id)}
         >
-          {membership ? (
-            <span aria-hidden="true">
-              {text} — <small>{membership}</small>
-            </span>
-          ) : (
-            text
-          )}
-          {(!disabled || saved || status === "unknown") && (
-            <TranslationIcon status={status} />
+          {text}
+          {(!disabled ||
+            appearance === "saved" ||
+            appearance === "unknown") && (
+            <TranslationIcon status={appearance} />
           )}
         </button>
       </li>
