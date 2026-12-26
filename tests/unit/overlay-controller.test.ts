@@ -654,7 +654,7 @@ test.each(["rejected", "unknown"] as const)(
   }
 );
 
-test("lookup puts vocabulary members first, then ranks each group by votes without breaking ties", async () => {
+test("lookup puts vocabulary members first, then ranks by community vote count without breaking ties", async () => {
   const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
   lookup.mockResolvedValueOnce(
     parseLookup({
@@ -709,9 +709,9 @@ test("reopening a lookup keeps the first saved duplicate without boosting it in 
   await controller.receive({ type: "close-lookup" });
   lookup.mockResolvedValueOnce({
     candidates: [
-      { id: "2", text: "fixture", votes: 1 },
-      { id: "3", text: "fixture", votes: 10 },
-      { id: "4", text: "another", votes: 5 }
+      { id: "2", text: "fixture", communityVoteCount: 1 },
+      { id: "3", text: "fixture", communityVoteCount: 10 },
+      { id: "4", text: "another", communityVoteCount: 5 }
     ]
   });
   await controller.receive(selection);

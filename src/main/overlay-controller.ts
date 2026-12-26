@@ -165,7 +165,7 @@ export function createOverlayController({
     | {
         view: ResultView;
         wordSetId: number | undefined;
-        votesById: ReadonlyMap<string, number>;
+        voteCountsById: ReadonlyMap<string, number | undefined>;
       }
     | undefined;
   let pendingSaveKey: string | undefined;
@@ -330,14 +330,16 @@ export function createOverlayController({
 
   function postResult() {
     if (!currentResult) return;
-    const { view, wordSetId: set, votesById } = currentResult;
+    const { view, wordSetId: set, voteCountsById } = currentResult;
     const candidates =
       set === undefined ? [...view.candidates] : lookupRows(view, set);
 
     function compareLookupRows(left: LookupRow, right: LookupRow) {
       if (left.inVocabulary !== right.inVocabulary)
         return right.inVocabulary ? 1 : -1;
-      return (votesById.get(right.id) ?? 0) - (votesById.get(left.id) ?? 0);
+      return (
+        (voteCountsById.get(right.id) ?? 0) - (voteCountsById.get(left.id) ?? 0)
+      );
     }
 
     send({
@@ -400,8 +402,11 @@ export function createOverlayController({
     currentResult = {
       view: buildLookupResult(lookupId, selection, result, membership),
       wordSetId: set,
-      votesById: new Map(
-        result.candidates.map(({ id, votes }) => [id, votes ?? 0])
+      voteCountsById: new Map(
+        result.candidates.map(({ id, communityVoteCount }) => [
+          id,
+          communityVoteCount
+        ])
       )
     };
     postResult();

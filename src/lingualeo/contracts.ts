@@ -141,7 +141,7 @@ export function parseLookup(body: unknown): LookupResult {
         partOfSpeech: text(candidate.pos),
         imageUrl: image && isCandidateImage(image) ? image : undefined,
         ...(ut === 1 || ut === null ? { inVocabulary: ut === 1 } : {}),
-        ...(hasVoteCount ? { votes } : {}),
+        ...(hasVoteCount ? { communityVoteCount: votes } : {}),
         sourceIds: {
           id: id(candidate.id),
           translationId: id(candidate.twordId)
