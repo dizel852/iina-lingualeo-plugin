@@ -1,10 +1,10 @@
+import { ApiError } from "./transport";
 import type {
   LanguagePair,
   TranslationCandidate,
   VocabularyEntry
-} from "../domain/vocabulary";
-import { isPronunciationUrl } from "../shared/pronunciation";
-import { ApiError } from "./transport";
+} from "@/domain/vocabulary";
+import { isPronunciationUrl } from "@/shared/pronunciation";
 
 const envelope = { apiVersion: "1.0.0", port: 1001 } as const;
 

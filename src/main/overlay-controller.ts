@@ -1,3 +1,4 @@
+import { createPlaybackInteraction, type Player } from "./playback-interaction";
 import {
   maxCueLength,
   maxLookupLength,
@@ -5,10 +6,10 @@ import {
   type SubtitleCue,
   selectExpression,
   subtitleWords
-} from "../domain/subtitle";
-import type { SaveResult, VocabularyEntry } from "../domain/vocabulary";
-import type { LookupResult } from "../lingualeo/contracts";
-import { ApiError } from "../lingualeo/transport";
+} from "@/domain/subtitle";
+import type { SaveResult, VocabularyEntry } from "@/domain/vocabulary";
+import type { LookupResult } from "@/lingualeo/contracts";
+import { ApiError } from "@/lingualeo/transport";
 import {
   type CandidateSave,
   type CueRange,
@@ -19,8 +20,7 @@ import {
   type MainMessage,
   type OverlayMessage,
   parseOverlayMessage
-} from "../shared/bridge";
-import { createPlaybackInteraction, type Player } from "./playback-interaction";
+} from "@/shared/bridge";
 
 export interface PrimarySample {
   readonly track: string;

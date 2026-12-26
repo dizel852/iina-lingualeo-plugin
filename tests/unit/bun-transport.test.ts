@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
-import { createBunTransport } from "../../src/lingualeo/bun-transport";
-import { endpoints } from "../../src/lingualeo/transport";
+import { createBunTransport } from "@/lingualeo/bun-transport";
+import { endpoints } from "@/lingualeo/transport";
 
 const request = {
   url: endpoints.lookup,

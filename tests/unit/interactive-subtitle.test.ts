@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 
-import { selectExpression, subtitleWords } from "../../src/domain/subtitle";
-import { createPlaybackInteraction } from "../../src/main/playback-interaction";
+import { selectExpression, subtitleWords } from "@/domain/subtitle";
+import { createPlaybackInteraction } from "@/main/playback-interaction";
 
 const cue = {
   id: "1",

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { positionPopup } from "../../src/overlay/popup-position";
+import { positionPopup } from "@/overlay/popup-position";
 
 const viewport = { width: 600, height: 400, subtitleFloor: 340 };
 const size = { width: 240, height: 200 };

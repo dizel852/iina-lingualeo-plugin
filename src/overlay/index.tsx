@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 
-import type { SubtitleCue } from "../domain/subtitle";
+import { App } from "./App";
+import type { SubtitleCue } from "@/domain/subtitle";
 import {
   decodeMainMessage,
   type LookupView,
@@ -10,8 +11,7 @@ import {
   overlayOutput,
   type SessionState,
   type WebViewBridge
-} from "../shared/bridge";
-import { App } from "./App";
+} from "@/shared/bridge";
 import "./style.css";
 
 const bridge = (window as Window & { iina?: WebViewBridge }).iina;

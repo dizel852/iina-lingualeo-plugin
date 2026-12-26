@@ -1,5 +1,5 @@
-import type { createLinguaLeoClient } from "../lingualeo/client";
 import type { createLoginPrompt } from "./login-window";
+import type { createLinguaLeoClient } from "@/lingualeo/client";
 
 export function createLinguaLeoSession(
   client: ReturnType<typeof createLinguaLeoClient>,
