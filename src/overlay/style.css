@@ -279,7 +279,6 @@ button:focus-visible {
 .translation-icon {
   box-sizing: border-box;
   display: grid;
-  align-self: start;
   place-items: center;
   width: 1.85rem;
   height: 1.85rem;
@@ -300,6 +299,7 @@ button:focus-visible {
 }
 
 .translation-row[data-state="unknown"] .translation-icon {
+  align-self: start;
   color: #ffc48a;
 }
 
