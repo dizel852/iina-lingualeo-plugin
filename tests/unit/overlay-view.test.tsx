@@ -65,17 +65,28 @@ test("loading highlights the selected words and both intervening spaces", () => 
   expect(html).toContain('aria-label="Close translation"');
 });
 
+test.each(["bɛst", "[bɛst]", " [bɛst] "])(
+  "renders transcription %s with one pair of square brackets",
+  (transcription) => {
+    const html = render({
+      ...result,
+      expression: "best",
+      transcription,
+      candidates: []
+    });
+    expect(html).toContain(">[bɛst]</p>");
+  }
+);
+
 test("translation rows are the only save actions, with feedback and a popup-wide lock", () => {
   const lookup = {
     ...result,
-    transcription: "haʊ ɑː juː",
     candidates: [
       { id: "0", text: "Как дела?" },
       { id: "1", text: "Как поживаете?", save: { state: "saved" } }
     ]
   } as const;
   const html = render(lookup);
-  expect(html).toContain('class="transcription">haʊ ɑː juː');
   expect(html).toContain('aria-label="Save translation: Как дела?">Как дела?');
   expect(html).toContain(
     'data-state="saved" disabled="" aria-label="Как поживаете? — Saved to LinguaLeo">Как поживаете?'

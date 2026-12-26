@@ -390,6 +390,13 @@ function placeLookupPopup(
   if (list) list.scrollTop = scroll;
 }
 
+function formatTranscription(transcription: string | undefined) {
+  const text = transcription?.trim();
+
+  if (!text) return;
+  return text.startsWith("[") && text.endsWith("]") ? text : `[${text}]`;
+}
+
 export function App({
   cue,
   replacePrimary = false,
@@ -398,6 +405,10 @@ export function App({
   send
 }: AppProps) {
   const popupOpen = lookup.type !== "idle";
+  const transcription =
+    lookup.type === "result"
+      ? formatTranscription(lookup.transcription)
+      : undefined;
   const selection =
     popupOpen && lookup.selection?.cueId === cue?.id
       ? lookup.selection
@@ -514,9 +525,7 @@ export function App({
             >
               {lookup.expression ?? "LinguaLeo"}
             </h2>
-            {lookup.type === "result" && lookup.transcription && (
-              <p className="transcription">{lookup.transcription}</p>
-            )}
+            {transcription && <p className="transcription">{transcription}</p>}
             <button
               type="button"
               data-clickable
