@@ -198,10 +198,13 @@ function SubtitleWords({
   );
 }
 
+const checkIconPath = "m4 8 3 3 5-6";
+const crossIconPath = "m4 4 8 8m0-8-8 8";
+
 function TranslationIcon({ status }: { status?: CandidateSave["state"] }) {
   const path =
     status === "saved"
-      ? "m4 8 3 3 5-6"
+      ? checkIconPath
       : status === "unknown"
         ? "M8 4v5m0 3h.01"
         : "M3 8h10M8 3v10";
@@ -497,17 +500,25 @@ function TranslationList({
                   <button
                     type="submit"
                     data-clickable
+                    aria-label="Save"
+                    title="Save translation"
                     disabled={!text || saveDisabled || customBlocked || tooLong}
                   >
-                    Save
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d={checkIconPath} />
+                    </svg>
                   </button>
                   <button
                     type="button"
                     data-clickable
+                    aria-label="Cancel"
+                    title="Cancel"
                     disabled={busy}
                     onClick={cancelCustomTranslation}
                   >
-                    Cancel
+                    <svg viewBox="0 0 16 16" aria-hidden="true">
+                      <path d={crossIconPath} />
+                    </svg>
                   </button>
                 </div>
               </form>
@@ -749,7 +760,7 @@ export function App({
               onClick={handleCloseClick}
             >
               <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d="m4 4 8 8m0-8-8 8" />
+                <path d={crossIconPath} />
               </svg>
             </button>
           </header>

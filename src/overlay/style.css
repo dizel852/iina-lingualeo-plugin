@@ -260,15 +260,24 @@ button:focus-visible {
 
 .custom-translation-actions button {
   appearance: none;
-  min-block-size: 1.3rem;
-  padding: 0 0.45rem;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.3rem;
+  padding: 0;
   border: 0;
   border-radius: 5px;
-  background: rgb(255 255 255 / 12%);
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
+  background: rgb(255 255 255 / 8%);
+  color: #b9bdc4;
   cursor: pointer;
+}
+
+.custom-translation-actions button[type="submit"] {
+  color: #81c784;
+}
+
+.custom-translation-actions button:enabled:hover {
+  background: rgb(255 255 255 / 16%);
 }
 
 .custom-translation-actions button:disabled {
@@ -292,11 +301,13 @@ button:focus-visible {
 /* IINA checks data-clickable only on the element directly under the pointer. */
 .word > span,
 .translation-copy,
-:is(.translation-row, .close-translation) > [aria-hidden] {
+:is(.translation-row, .close-translation) > [aria-hidden],
+.custom-translation-actions button > svg {
   pointer-events: none;
 }
 
-:is(.translation-icon, .close-translation) > svg {
+:is(.translation-icon, .close-translation) > svg,
+.custom-translation-actions button > svg {
   width: 1rem;
   height: 1rem;
   fill: none;
