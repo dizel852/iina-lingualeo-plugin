@@ -10,6 +10,7 @@ export interface TranslationCandidate {
   readonly partOfSpeech?: string;
   readonly imageUrl?: string;
   readonly inVocabulary?: boolean;
+  readonly communityVoteCount?: number;
   readonly sourceIds?: {
     readonly id?: string;
     readonly translationId?: string;
