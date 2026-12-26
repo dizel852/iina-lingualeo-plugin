@@ -3,6 +3,7 @@ import type {
   TranslationCandidate,
   VocabularyEntry
 } from "../domain/vocabulary";
+import { isPronunciationUrl } from "../shared/pronunciation";
 import { ApiError } from "./transport";
 
 const envelope = { apiVersion: "1.0.0", port: 1001 } as const;
@@ -111,6 +112,7 @@ export function parseLogin(body: unknown) {
 export interface LookupResult {
   readonly candidates: readonly TranslationCandidate[];
   readonly transcription?: string;
+  readonly pronunciationUrl?: string;
 }
 
 export function parseLookup(body: unknown): LookupResult {
@@ -150,7 +152,13 @@ export function parseLookup(body: unknown): LookupResult {
     ];
   });
   const transcription = text(data.transcription);
-  return transcription ? { candidates, transcription } : { candidates };
+  return {
+    candidates,
+    ...(transcription ? { transcription } : {}),
+    ...(isPronunciationUrl(data.sound_url)
+      ? { pronunciationUrl: data.sound_url }
+      : {})
+  };
 }
 
 function matchesList(

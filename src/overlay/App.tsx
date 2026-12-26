@@ -28,6 +28,7 @@ import {
   type SessionState
 } from "../shared/bridge";
 import { positionPopup } from "./popup-position";
+import { PronunciationButton } from "./PronunciationButton";
 
 interface AppProps {
   cue: SubtitleCue | null;
@@ -623,6 +624,56 @@ function formatTranscription(transcription: string | undefined) {
   return text.startsWith("[") && text.endsWith("]") ? text : `[${text}]`;
 }
 
+function LookupHeader({
+  lookup,
+  displacedSelection,
+  onClose
+}: {
+  lookup: Exclude<LookupView, { type: "idle" }>;
+  displacedSelection: boolean;
+  onClose: (event: MouseEvent<HTMLButtonElement>) => void;
+}) {
+  const transcription =
+    lookup.type === "result"
+      ? formatTranscription(lookup.transcription)
+      : undefined;
+  const pronunciation =
+    lookup.type === "result" && lookup.pronunciationUrl ? (
+      <PronunciationButton
+        key={lookup.lookupId}
+        url={lookup.pronunciationUrl}
+      />
+    ) : null;
+
+  return (
+    <header className="panel-header">
+      <div className="lookup-title">
+        <h2 className={displacedSelection ? "displaced-selection" : undefined}>
+          {lookup.expression ?? "LinguaLeo"}
+        </h2>
+        {!transcription && pronunciation}
+      </div>
+      {transcription && (
+        <p className="transcription">
+          {transcription}
+          {pronunciation}
+        </p>
+      )}
+      <button
+        type="button"
+        data-clickable
+        className="close-translation"
+        aria-label="Close translation"
+        onClick={onClose}
+      >
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <path d={crossIconPath} />
+        </svg>
+      </button>
+    </header>
+  );
+}
+
 export function App({
   cue,
   replacePrimary = false,
@@ -631,10 +682,6 @@ export function App({
   send
 }: AppProps) {
   const popupOpen = lookup.type !== "idle";
-  const transcription =
-    lookup.type === "result"
-      ? formatTranscription(lookup.transcription)
-      : undefined;
   const selection =
     popupOpen && lookup.selection?.cueId === cue?.id
       ? lookup.selection
@@ -702,9 +749,16 @@ export function App({
 
     if (!popup || !root) return;
     const place = () => placeLookupPopup(root, popup, replacePrimary);
+    const header = popup.querySelector(".panel-header");
+    const observer = new ResizeObserver(place);
+
+    if (header) observer.observe(header);
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return function stopPlacingPopup() {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, [cue, lookup, replacePrimary]);
 
   // WebKit need not send a leave event when the hovered cue or popup is removed.
@@ -741,29 +795,11 @@ export function App({
       )}
       {popupOpen && (
         <section ref={panel} className="panel" aria-label="Translation popup">
-          <header className="panel-header">
-            <h2
-              className={
-                lookup.selection && !selection
-                  ? "displaced-selection"
-                  : undefined
-              }
-            >
-              {lookup.expression ?? "LinguaLeo"}
-            </h2>
-            {transcription && <p className="transcription">{transcription}</p>}
-            <button
-              type="button"
-              data-clickable
-              className="close-translation"
-              aria-label="Close translation"
-              onClick={handleCloseClick}
-            >
-              <svg viewBox="0 0 16 16" aria-hidden="true">
-                <path d={crossIconPath} />
-              </svg>
-            </button>
-          </header>
+          <LookupHeader
+            lookup={lookup}
+            displacedSelection={!!lookup.selection && !selection}
+            onClose={handleCloseClick}
+          />
           <div className="panel-content">
             {lookup.type === "loading" && (
               <p role="status">Looking up “{lookup.expression}”…</p>

@@ -79,6 +79,50 @@ test.each(["bɛst", "[bɛst]", " [bɛst] "])(
   }
 );
 
+test("places the speaker after phonetics or after a phrase without transcription", () => {
+  const lookup = {
+    ...result,
+    candidates: [],
+    pronunciationUrl: "https://audiocdn.lingualeo.com/v2/2/how-are-you.mp3"
+  } as const;
+  const withoutTranscription = render(lookup);
+  const withTranscription = render({ ...lookup, transcription: "haʊ" });
+
+  expect(withoutTranscription).toMatch(
+    /How are you<\/h2><button[^>]+aria-label="Play pronunciation"/
+  );
+  expect(withTranscription).toMatch(
+    /\[haʊ\]<button[^>]+aria-label="Play pronunciation"/
+  );
+  expect(withoutTranscription).not.toContain(lookup.pronunciationUrl);
+  expect(render({ ...result, candidates: [] })).not.toContain(
+    "Play pronunciation"
+  );
+});
+
+test("lookup bridge rejects pronunciation URLs outside the audio CDN", () => {
+  const message = {
+    type: "lookup",
+    state: {
+      ...result,
+      candidates: [],
+      pronunciationUrl: "https://audiocdn.lingualeo.com/v2/2/phrase.mp3"
+    }
+  } as const;
+  expect(decodeMainMessage(encodeMainMessage(message))).toEqual(message);
+  expect(
+    decodeMainMessage(
+      encodeMainMessage({
+        ...message,
+        state: {
+          ...message.state,
+          pronunciationUrl: "https://example.com/phrase.mp3"
+        }
+      })
+    )
+  ).toBeUndefined();
+});
+
 test("translation rows are the only save actions, with feedback and a popup-wide lock", () => {
   const lookup = {
     ...result,
