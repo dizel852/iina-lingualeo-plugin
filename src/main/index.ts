@@ -1,14 +1,14 @@
-import { createLinguaLeoClient } from "../lingualeo/client";
-import {
-  encodeMainMessage,
-  overlayInput,
-  overlayOutput
-} from "../shared/bridge";
 import { createIinaTransport } from "./iina-transport";
 import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
 import { readPrimarySample } from "./subtitle-source";
+import { createLinguaLeoClient } from "@/lingualeo/client";
+import {
+  encodeMainMessage,
+  overlayInput,
+  overlayOutput
+} from "@/shared/bridge";
 
 const { core, event, input, mpv, overlay, menu, preferences } = iina;
 const transport = createIinaTransport(iina.http, {

@@ -3,7 +3,7 @@ import {
   type ApiResponse,
   endpoints,
   type Transport
-} from "../lingualeo/transport";
+} from "@/lingualeo/transport";
 
 export interface NativeHttp {
   post(

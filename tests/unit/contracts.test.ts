@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { parseLookup } from "../../src/lingualeo/contracts";
+import { parseLookup } from "@/lingualeo/contracts";
 
 test.each([
   ["https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3", true],

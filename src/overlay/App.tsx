@@ -12,11 +12,13 @@ import {
   useState
 } from "react";
 
+import { PronunciationButton } from "./PronunciationButton";
+import { positionPopup } from "./popup-position";
 import {
   type SubtitleCue,
   subtitleWords,
   trimmedCueBounds
-} from "../domain/subtitle";
+} from "@/domain/subtitle";
 import {
   type CandidateSave,
   type CueRange,
@@ -27,9 +29,7 @@ import {
   maxCustomTranslationLength,
   type OverlayMessage,
   type SessionState
-} from "../shared/bridge";
-import { PronunciationButton } from "./PronunciationButton";
-import { positionPopup } from "./popup-position";
+} from "@/shared/bridge";
 
 interface AppProps {
   cue: SubtitleCue | null;

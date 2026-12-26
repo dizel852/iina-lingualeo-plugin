@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 
-import { readPrimarySample } from "../../src/main/subtitle-source";
+import { readPrimarySample } from "@/main/subtitle-source";
 
 test("reads selected primary text exactly and never accesses the secondary track", () => {
   const getString = vi

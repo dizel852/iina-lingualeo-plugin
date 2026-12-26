@@ -1,12 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-import { createLinguaLeoClient } from "../../src/lingualeo/client";
-import type { ApiRequest } from "../../src/lingualeo/transport";
-import {
-  createIinaTransport,
-  type NativeHttp
-} from "../../src/main/iina-transport";
 import fixtures from "../fixtures/lingualeo.json";
+import { createLinguaLeoClient } from "@/lingualeo/client";
+import type { ApiRequest } from "@/lingualeo/transport";
+import { createIinaTransport, type NativeHttp } from "@/main/iina-transport";
 
 const now = () => 1_900_000_000_000;
 const pair = { source: "en", target: "ru" };

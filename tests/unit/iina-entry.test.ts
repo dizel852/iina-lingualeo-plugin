@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import { decodeMainMessage } from "../../src/shared/bridge";
-import { loginInput } from "../../src/shared/login-bridge";
 import fixtures from "../fixtures/lingualeo.json";
+import { decodeMainMessage } from "@/shared/bridge";
+import { loginInput } from "@/shared/login-bridge";
 
 const handlers = new Map<string, (payload?: unknown) => void>();
 const on = (name: string, handler: (payload?: unknown) => void) => {
@@ -84,7 +84,7 @@ test("IINA waits for the overlay, only reads while active, and disposes polling 
     menu: { item: () => item, addItem: vi.fn() },
     console: { log }
   });
-  await import("../../src/main/index");
+  await import("@/main/index");
   expect(overlay.loadFile).not.toHaveBeenCalled();
   emit("iina.window-loaded");
   expect(overlay.loadFile).toHaveBeenCalledExactlyOnceWith(
@@ -198,7 +198,7 @@ test.each([false, true])(
     });
     const lastMessage = () =>
       decodeMainMessage(overlay.postMessage.mock.lastCall?.[1]);
-    await import("../../src/main/index");
+    await import("@/main/index");
     emit("iina.plugin-overlay-loaded");
     emit("phase2-overlay", { type: "ready" });
     const message = lastMessage();
@@ -327,7 +327,7 @@ test.each(["seek completion", "disabling via preferences"])(
       return message.cue;
     }
 
-    await import("../../src/main/index");
+    await import("@/main/index");
     emit("iina.plugin-overlay-loaded");
     emit("phase2-overlay", { type: "ready" });
     const originalCue = postedCue();
@@ -410,7 +410,7 @@ test("a cue post failure on file load leaves user-hidden primary subtitles alone
     menu: { item: () => ({ selected: false }), addItem: vi.fn() },
     console: { log: vi.fn() }
   });
-  await import("../../src/main/index");
+  await import("@/main/index");
   emit("iina.plugin-overlay-loaded");
   emit("phase2-overlay", { type: "ready" });
   await vi.advanceTimersByTimeAsync(0);
@@ -484,7 +484,7 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
     return false;
   };
 
-  await import("../../src/main/index");
+  await import("@/main/index");
   expect(onKeyDown).toHaveBeenCalledExactlyOnceWith(
     "v",
     expect.any(Function),
@@ -551,7 +551,7 @@ async function startAccountOverlay() {
     console: { log },
     menu: { item: () => ({ selected: false }), addItem: vi.fn() }
   });
-  await import("../../src/main/index");
+  await import("@/main/index");
   emit("iina.plugin-overlay-loaded");
   emit("phase2-overlay", { type: "ready" });
   const messages = () =>

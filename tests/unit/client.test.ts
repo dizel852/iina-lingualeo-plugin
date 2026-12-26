@@ -1,9 +1,9 @@
 import { expect, test, vi } from "vitest";
 
-import type { VocabularyEntry } from "../../src/domain/vocabulary";
-import { createLinguaLeoClient } from "../../src/lingualeo/client";
-import { ApiError, type Transport } from "../../src/lingualeo/transport";
 import fixtures from "../fixtures/lingualeo.json";
+import type { VocabularyEntry } from "@/domain/vocabulary";
+import { createLinguaLeoClient } from "@/lingualeo/client";
+import { ApiError, type Transport } from "@/lingualeo/transport";
 
 const pair = { source: "en", target: "ru" };
 const entry: VocabularyEntry = {

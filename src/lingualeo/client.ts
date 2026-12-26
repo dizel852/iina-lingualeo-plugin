@@ -1,9 +1,3 @@
-import type {
-  LanguagePair,
-  SaveResult,
-  Session,
-  VocabularyEntry
-} from "../domain/vocabulary";
 import {
   loginPayload,
   lookupPayload,
@@ -18,6 +12,12 @@ import {
   endpoints,
   type Transport
 } from "./transport";
+import type {
+  LanguagePair,
+  SaveResult,
+  Session,
+  VocabularyEntry
+} from "@/domain/vocabulary";
 
 function failedSave(error: unknown): SaveResult {
   const reason = error instanceof ApiError ? error.code : "invalid-response";

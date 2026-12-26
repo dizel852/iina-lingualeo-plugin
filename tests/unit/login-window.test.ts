@@ -1,10 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 
-import {
-  createLoginPrompt,
-  type LoginWindow
-} from "../../src/main/login-window";
-import { loginInput, loginOutput } from "../../src/shared/login-bridge";
+import { createLoginPrompt, type LoginWindow } from "@/main/login-window";
+import { loginInput, loginOutput } from "@/shared/login-bridge";
 
 function setup() {
   let handler: ((value: unknown) => void) | undefined;
