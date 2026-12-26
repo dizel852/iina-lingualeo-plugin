@@ -19,8 +19,18 @@ body {
   pointer-events: auto;
 }
 
+/* Give IINA a hit target over the video only while the popup is open. */
+.lookup-backdrop {
+  position: fixed;
+  inset: 0;
+}
+
 .account {
   margin: 0.75rem;
+}
+
+.account > button {
+  position: relative;
 }
 
 .cue {
