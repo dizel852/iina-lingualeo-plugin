@@ -688,6 +688,7 @@ export function App({
       : undefined;
   const overlay = useRef<HTMLElement>(null);
   const panel = useRef<HTMLElement>(null);
+  const backdrop = useRef<HTMLDivElement>(null);
   const hoverPoint = useRef<{ x: number; y: number } | null>(null);
 
   function trackHover(event: PointerEvent<HTMLElement>) {
@@ -727,20 +728,18 @@ export function App({
       event.preventDefault();
       closeLookupFromKeyboard();
     }
-    function onOutside(event: globalThis.PointerEvent) {
-      if (
-        event.target instanceof Element &&
-        !event.target.closest(".panel, .cue, .account")
-      )
-        send({ type: "close-lookup" });
+    function dismissFromBackdrop(event: globalThis.MouseEvent) {
+      if (event.target !== backdrop.current) return;
+      endHover();
+      send({ type: "close-lookup" });
     }
     document.addEventListener("keydown", onEscape);
-    document.addEventListener("pointerdown", onOutside);
+    document.addEventListener("click", dismissFromBackdrop);
     return () => {
       document.removeEventListener("keydown", onEscape);
-      document.removeEventListener("pointerdown", onOutside);
+      document.removeEventListener("click", dismissFromBackdrop);
     };
-  }, [popupOpen, closeLookupFromKeyboard, send]);
+  }, [popupOpen, closeLookupFromKeyboard, endHover, send]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Re-measure rendered text after a cue or popup update.
   useLayoutEffect(() => {
@@ -774,48 +773,58 @@ export function App({
   }, [cue, lookup, replacePrimary, endHover]);
 
   return (
-    <section
-      ref={overlay}
-      aria-label="LinguaLeo"
-      className={replacePrimary ? "overlay" : "overlay keep-native"}
-      onPointerEnter={trackHover}
-      onPointerMove={trackHover}
-      onPointerLeave={(event) => {
-        if (event.pointerType === "mouse") endHover();
-      }}
-    >
-      <AccountControl session={session} send={send} />
-      {cue && (
-        <SubtitleWords
-          key={cue.id}
-          cue={cue}
-          selection={selection}
-          send={send}
+    <>
+      {popupOpen && (
+        <div
+          ref={backdrop}
+          className="lookup-backdrop"
+          data-clickable
+          aria-hidden="true"
         />
       )}
-      {popupOpen && (
-        <section ref={panel} className="panel" aria-label="Translation popup">
-          <LookupHeader
-            lookup={lookup}
-            displacedSelection={!!lookup.selection && !selection}
-            onClose={handleCloseClick}
+      <section
+        ref={overlay}
+        aria-label="LinguaLeo"
+        className={replacePrimary ? "overlay" : "overlay keep-native"}
+        onPointerEnter={trackHover}
+        onPointerMove={trackHover}
+        onPointerLeave={(event) => {
+          if (event.pointerType === "mouse") endHover();
+        }}
+      >
+        <AccountControl session={session} send={send} />
+        {cue && (
+          <SubtitleWords
+            key={cue.id}
+            cue={cue}
+            selection={selection}
+            send={send}
           />
-          <div className="panel-content">
-            {lookup.type === "loading" && (
-              <p role="status">Looking up “{lookup.expression}”…</p>
-            )}
-            {lookup.type === "error" && <p role="status">{lookup.message}</p>}
-            {lookup.type === "result" && (
-              <TranslationList
-                key={lookup.lookupId}
-                lookup={lookup}
-                signedIn={session === "signed-in"}
-                send={send}
-              />
-            )}
-          </div>
-        </section>
-      )}
-    </section>
+        )}
+        {popupOpen && (
+          <section ref={panel} className="panel" aria-label="Translation popup">
+            <LookupHeader
+              lookup={lookup}
+              displacedSelection={!!lookup.selection && !selection}
+              onClose={handleCloseClick}
+            />
+            <div className="panel-content">
+              {lookup.type === "loading" && (
+                <p role="status">Looking up “{lookup.expression}”…</p>
+              )}
+              {lookup.type === "error" && <p role="status">{lookup.message}</p>}
+              {lookup.type === "result" && (
+                <TranslationList
+                  key={lookup.lookupId}
+                  lookup={lookup}
+                  signedIn={session === "signed-in"}
+                  send={send}
+                />
+              )}
+            </div>
+          </section>
+        )}
+      </section>
+    </>
   );
 }

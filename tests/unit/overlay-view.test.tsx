@@ -66,6 +66,13 @@ test("loading highlights the selected words and both intervening spaces", () => 
   expect(html).toContain('aria-label="Close translation"');
 });
 
+test("exposes an IINA-clickable backdrop only while the lookup is open", () => {
+  expect(render({ ...result, candidates: [] })).toContain(
+    'class="lookup-backdrop" data-clickable="true" aria-hidden="true"'
+  );
+  expect(render({ type: "idle" })).not.toContain("lookup-backdrop");
+});
+
 test.each(["bɛst", "[bɛst]", " [bɛst] "])(
   "renders transcription %s with one pair of square brackets",
   (transcription) => {
