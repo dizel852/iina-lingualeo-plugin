@@ -479,68 +479,68 @@ function TranslationList({
             />
           ) : null
         )}
-        {!customFinished && (editing || signedIn) && (
-          <li>
-            {editing ? (
-              <form
-                className="translation-row"
-                data-state="editing"
-                onSubmit={confirmCustomTranslation}
-              >
-                <input
-                  ref={focusCustomInput}
-                  name="translation"
-                  aria-label="Custom translation"
-                  aria-invalid={duplicate || tooLong || undefined}
-                  aria-describedby={feedback ? feedbackId : undefined}
-                  data-clickable
-                  value={draft}
-                  readOnly={saveDisabled}
-                  onChange={updateCustomDraft}
-                />
-                <div className="custom-translation-actions">
-                  <button
-                    type="submit"
-                    data-clickable
-                    aria-label="Save"
-                    title="Save translation"
-                    disabled={!text || saveDisabled || customBlocked || tooLong}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d={checkIconPath} />
-                    </svg>
-                  </button>
-                  <button
-                    type="button"
-                    data-clickable
-                    aria-label="Cancel"
-                    title="Cancel"
-                    disabled={busy}
-                    onClick={cancelCustomTranslation}
-                  >
-                    <svg viewBox="0 0 16 16" aria-hidden="true">
-                      <path d={crossIconPath} />
-                    </svg>
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <button
-                ref={focusAddRow}
-                type="button"
-                data-clickable
-                className="translation-row"
-                data-state="empty"
-                disabled={saveDisabled}
-                onClick={startCustomTranslation}
-              >
-                <span className="translation-copy">Add own translation</span>
-                <TranslationIcon />
-              </button>
-            )}
-          </li>
-        )}
       </ul>
+      {!customFinished && (editing || signedIn) && (
+        <div className="custom-translation">
+          {editing ? (
+            <form
+              className="translation-row"
+              data-state="editing"
+              onSubmit={confirmCustomTranslation}
+            >
+              <input
+                ref={focusCustomInput}
+                name="translation"
+                aria-label="Custom translation"
+                aria-invalid={duplicate || tooLong || undefined}
+                aria-describedby={feedback ? feedbackId : undefined}
+                data-clickable
+                value={draft}
+                readOnly={saveDisabled}
+                onChange={updateCustomDraft}
+              />
+              <div className="custom-translation-actions">
+                <button
+                  type="submit"
+                  data-clickable
+                  aria-label="Save"
+                  title="Save translation"
+                  disabled={!text || saveDisabled || customBlocked || tooLong}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d={checkIconPath} />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  data-clickable
+                  aria-label="Cancel"
+                  title="Cancel"
+                  disabled={busy}
+                  onClick={cancelCustomTranslation}
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d={crossIconPath} />
+                  </svg>
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              ref={focusAddRow}
+              type="button"
+              data-clickable
+              className="translation-row"
+              data-state="empty"
+              disabled={saveDisabled}
+              onClick={startCustomTranslation}
+            >
+              <span className="translation-copy">Add own translation</span>
+              {!saveDisabled && <TranslationIcon />}
+            </button>
+          )}
+        </div>
+      )}
       <p id={feedbackId} className="save-feedback" role="status">
         {feedback}
       </p>

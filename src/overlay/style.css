@@ -231,7 +231,7 @@ button:focus-visible {
 .translation-results {
   display: flex;
   flex-direction: column;
-  min-height: 7rem;
+  min-height: 0;
 }
 
 .translations {
@@ -243,6 +243,20 @@ button:focus-visible {
   overflow: auto;
   overscroll-behavior: contain;
   list-style: none;
+}
+
+.translations:not(:empty) {
+  min-block-size: 2rem;
+}
+
+.custom-translation {
+  flex: none;
+}
+
+.translations:not(:empty) + .custom-translation {
+  margin-block-start: 0.25rem;
+  border-block-start: 1px solid rgb(255 255 255 / 12%);
+  padding-block-start: 0.25rem;
 }
 
 .translation-row {
@@ -412,8 +426,7 @@ button:focus-visible {
 }
 
 @media (hover: hover) {
-  .translation-row:enabled:not([data-state="empty"], :hover, :focus-visible)
-    .translation-icon {
+  .translation-row:enabled:not(:hover, :focus-visible) .translation-icon {
     visibility: hidden;
   }
 }
@@ -437,11 +450,12 @@ button:focus-visible {
 .save-feedback {
   box-sizing: border-box;
   contain: inline-size;
-  flex: 0 0 3.9em;
+  flex: 0 1 3.9em;
   overflow: auto;
   font-size: 0.85rem;
 }
 
-.save-feedback:where(:not(:empty)) {
-  padding-top: 0.2rem;
+.save-feedback:not(:empty) {
+  min-block-size: calc(1.35em + 0.2rem);
+  padding-block-start: 0.2rem;
 }

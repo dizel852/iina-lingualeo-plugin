@@ -169,7 +169,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   }
   const empty = render({ ...lookup, candidates: [], saveUnavailable: true });
   expect(empty).toContain(
-    'disabled=""><span class="translation-copy">Add own translation'
+    'disabled=""><span class="translation-copy">Add own translation</span></button>'
   );
   expect(empty).toContain("Set a destination word-set ID");
   const completed = render({
@@ -206,14 +206,14 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   ).toContain('role="status">Как дела?: Check your vocabulary.');
 });
 
-test("offers one custom row at the bottom, including in empty lookups", () => {
+test("offers the custom action below, not inside, the suggestions list", () => {
   const html = render({
     ...result,
     candidates: [{ id: "0", text: "Как дела?", inVocabulary: true }]
   });
-  expect(html).toMatch(/Как дела\?.*Add own translation.*<\/ul>/);
+  expect(html).toMatch(/Как дела\?.*<\/ul>.*Add own translation/);
   expect(render({ ...result, candidates: [] })).toMatch(
-    /<ul[^>]*><li><button[^>]*>.*Add own translation.*<\/ul>/
+    /<ul[^>]*><\/ul>.*Add own translation/
   );
   expect(render({ type: "error", message: "Lookup failed." })).not.toContain(
     "Add own translation"
