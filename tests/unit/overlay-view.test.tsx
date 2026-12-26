@@ -40,20 +40,32 @@ test("renders literal punctuation and accessible word buttons, not HTML", () => 
   expect(html).not.toContain('class="word selected"');
 });
 
-test.each([
-  ["signed-out", "Sign in to LinguaLeo"],
-  ["signed-in", "Sign out of plugin"],
-  ["signing-in", "Cancel sign-in"]
-] as const)("renders the account action for %s", (session, label) => {
-  const html = renderToStaticMarkup(
-    <App
-      cue={null}
-      session={session}
-      lookup={{ type: "idle" }}
-      send={vi.fn()}
-    />
-  );
-  expect(html).toContain(`>${label}</button>`);
+test.each(["signed-out", "signed-in", "signing-in"] as const)(
+  "the idle overlay has no account action while %s",
+  (session) => {
+    expect(render({ type: "idle" }, session)).not.toMatch(/sign in|sign out/i);
+  }
+);
+
+test("offers sign-in in the lookup popup and shows progress while pending", () => {
+  const lookup = {
+    type: "sign-in-required",
+    expression: "How are you",
+    selection,
+    message: "Check your sign-in and try again."
+  } as const;
+  const html = render(lookup, "signed-out");
+
+  expect(html).toContain('aria-label="Translation popup"');
+  expect(html).toContain('role="status">Check your sign-in and try again.');
+  expect(html).toContain(">Sign in to translate</button>");
+  const pending = render(lookup, "signing-in");
+
+  expect(pending).toContain('role="status">Signing in…');
+  expect(pending).toMatch(/aria-disabled="true"[^>]*>Sign in to translate/);
+  expect(
+    render({ type: "error", message: "Lookup failed." }, "signed-out")
+  ).not.toContain("Sign in to translate");
 });
 
 test("loading highlights the selected words and both intervening spaces", () => {

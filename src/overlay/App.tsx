@@ -548,24 +548,32 @@ function TranslationList({
   );
 }
 
-function AccountControl({ session, send }: Pick<AppProps, "session" | "send">) {
+function LookupSignIn({
+  lookup,
+  session,
+  send
+}: Pick<AppProps, "session" | "send"> & {
+  lookup: Extract<LookupView, { type: "sign-in-required" }>;
+}) {
+  const signingIn = session === "signing-in";
+
+  function requestSignIn() {
+    if (!signingIn) send({ ...lookup.selection, type: "sign-in" });
+  }
+
   return (
-    <div className="account">
+    <>
+      <p role="status">{signingIn ? "Signing in…" : lookup.message}</p>
       <button
         type="button"
+        className="lookup-sign-in"
         data-clickable
-        title="Plugin sign-out does not clear IINA’s native cookies."
-        onClick={() =>
-          send({ type: session === "signed-out" ? "sign-in" : "sign-out" })
-        }
+        aria-disabled={signingIn}
+        onClick={requestSignIn}
       >
-        {session === "signed-in"
-          ? "Sign out of plugin"
-          : session === "signing-in"
-            ? "Cancel sign-in"
-            : "Sign in to LinguaLeo"}
+        Sign in to translate
       </button>
-    </div>
+    </>
   );
 }
 
@@ -793,7 +801,6 @@ export function App({
           if (event.pointerType === "mouse") endHover();
         }}
       >
-        <AccountControl session={session} send={send} />
         {cue && (
           <SubtitleWords
             key={cue.id}
@@ -814,6 +821,10 @@ export function App({
                 <p role="status">Looking up “{lookup.expression}”…</p>
               )}
               {lookup.type === "error" && <p role="status">{lookup.message}</p>}
+              {lookup.type === "sign-in-required" &&
+                session !== "signed-in" && (
+                  <LookupSignIn lookup={lookup} session={session} send={send} />
+                )}
               {lookup.type === "result" && (
                 <TranslationList
                   key={lookup.lookupId}

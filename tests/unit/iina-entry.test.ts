@@ -162,10 +162,14 @@ test.each([false, true])(
       paused = false;
     });
     const loginWindow = mockLoginWindow();
+    let finishLookup: (() => void) | undefined;
+    const lookupReply = new Promise((resolve) => {
+      finishLookup = () => resolve(nativeReply(fixtures.lookup));
+    });
     const post = vi
       .fn()
       .mockResolvedValueOnce(nativeReply(fixtures.login))
-      .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+      .mockReturnValueOnce(lookupReply);
     vi.stubGlobal("iina", {
       overlay,
       standaloneWindow: loginWindow,
@@ -211,19 +215,19 @@ test.each([false, true])(
     await vi.advanceTimersByTimeAsync(0);
     expect(overlay.setClickable).toHaveBeenLastCalledWith(true);
     expect(vi.getTimerCount()).toBe(1);
-    emit("phase2-overlay", { type: "sign-in" });
-    emit(loginInput, {
-      type: "submit",
-      id: readyLoginWindow(loginWindow),
-      ...credentials
-    });
-    await vi.advanceTimersByTimeAsync(0);
     emit("phase2-overlay", {
       type: "select-expression",
       cueId,
       start: 0,
       end: 11
     });
+    emit("phase2-overlay", { type: "sign-in", cueId, start: 0, end: 11 });
+    emit(loginInput, {
+      type: "submit",
+      id: readyLoginWindow(loginWindow),
+      ...credentials
+    });
+    await vi.advanceTimersByTimeAsync(0);
     expect(lastMessage()).toMatchObject({
       type: "lookup",
       state: { type: "loading" }
@@ -232,6 +236,7 @@ test.each([false, true])(
 
     // Fail before the pending lookup publishes its result.
     emit("phase2-overlay", { type: "overlay-failed" });
+    finishLookup?.();
     expect(preferences.get("enabled")).toBe(false);
     expect(visible).toBe(true);
     expect(paused).toBe(alreadyPaused);
@@ -522,6 +527,12 @@ async function startAccountOverlay() {
   const loginWindow = mockLoginWindow();
   const log = vi.fn();
   const post = vi.fn();
+  const osd = vi.fn();
+  let subtitle = "How are you?";
+  const addItem =
+    vi.fn<
+      (item: { title: string; enabled: boolean; action: () => void }) => void
+    >();
   vi.stubGlobal("iina", {
     overlay: {
       loadFile: vi.fn(),
@@ -536,7 +547,7 @@ async function startAccountOverlay() {
     input: { onKeyDown: vi.fn() },
     mpv: {
       getString: (key: string) =>
-        key === "sid" ? "1" : key === "sub-text" ? "How are you?" : undefined,
+        key === "sid" ? "1" : key === "sub-text" ? subtitle : undefined,
       getFlag: (key: string) => key === "sub-visibility",
       set: vi.fn()
     },
@@ -544,12 +555,25 @@ async function startAccountOverlay() {
       window: { loaded: true },
       status: { idle: false },
       pause: vi.fn(),
-      resume: vi.fn()
+      resume: vi.fn(),
+      osd
     },
     preferences: { get: (key: string) => key === "enabled" },
     event: { on },
     console: { log },
-    menu: { item: () => ({ selected: false }), addItem: vi.fn() }
+    menu: {
+      item: (
+        title: string,
+        action: () => void,
+        options?: { enabled?: boolean }
+      ) => ({
+        title,
+        action,
+        enabled: options?.enabled ?? true,
+        selected: false
+      }),
+      addItem
+    }
   });
   await import("../../src/main/index");
   emit("iina.plugin-overlay-loaded");
@@ -568,13 +592,31 @@ async function startAccountOverlay() {
     log,
     post,
     messages,
-    selection: { type: "select-expression", cueId: cue.id, start: 0, end: 11 }
+    osd,
+    accountItem: addItem.mock.calls.find(
+      ([item]) => item.title === "Sign out of LinguaLeo plugin"
+    )?.[0],
+    setSubtitle(text: string) {
+      subtitle = text;
+    },
+    selection: { type: "select-expression", cueId: cue.id, start: 0, end: 11 },
+    signIn: { type: "sign-in", cueId: cue.id, start: 0, end: 11 }
   };
 }
 
 async function signInForReadOnlyLookup() {
-  const { loginWindow, log, post, messages, selection } =
-    await startAccountOverlay();
+  const {
+    loginWindow,
+    log,
+    post,
+    messages,
+    selection,
+    signIn,
+    accountItem,
+    osd
+  } = await startAccountOverlay();
+  if (!accountItem) throw new Error("Expected a Plugin menu sign-out item.");
+  expect(accountItem.enabled).toBe(false);
   post
     .mockResolvedValueOnce(nativeReply(fixtures.login))
     .mockResolvedValueOnce(nativeReply(fixtures.lookup));
@@ -584,25 +626,30 @@ async function signInForReadOnlyLookup() {
     expect.objectContaining({
       type: "lookup",
       state: expect.objectContaining({
-        type: "error",
+        type: "sign-in-required",
         message: "Sign in before looking up a subtitle."
       })
     })
   );
   expect(post).not.toHaveBeenCalled();
-  emit("phase2-overlay", { type: "sign-in", ...credentials });
+  emit("phase2-overlay", { ...signIn, ...credentials });
+  emit("phase2-overlay", { ...signIn, end: 3 });
   expect(loginWindow.loadFile).not.toHaveBeenCalled();
-  emit("phase2-overlay", { type: "sign-in" });
+  emit("phase2-overlay", signIn);
   expect(loginWindow.loadFile).toHaveBeenCalledExactlyOnceWith(
     "login/index.html"
   );
   expect(post).not.toHaveBeenCalled();
+  expect(accountItem).toMatchObject({
+    title: "Cancel LinguaLeo sign-in",
+    enabled: true
+  });
   const canceledId = readyLoginWindow(loginWindow);
   emit(loginInput, { type: "cancel", id: canceledId });
   await vi.advanceTimersByTimeAsync(0);
   expect(post).not.toHaveBeenCalled();
 
-  emit("phase2-overlay", { type: "sign-in" });
+  emit("phase2-overlay", signIn);
   const id = readyLoginWindow(loginWindow);
   emit(loginInput, { type: "submit", id: canceledId, ...credentials });
   expect(post).not.toHaveBeenCalled();
@@ -612,19 +659,28 @@ async function signInForReadOnlyLookup() {
     type: "session",
     state: "signed-in"
   });
-  expect(post).toHaveBeenCalledTimes(1);
-  emit("phase2-overlay", selection);
-  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(2);
   expect(messages()).toContainEqual(
     expect.objectContaining({
       type: "lookup",
       state: expect.objectContaining({ type: "result", saveUnavailable: true })
     })
   );
-  emit("phase2-overlay", { type: "sign-out" });
-  expect(messages()).toContainEqual({
-    type: "session",
-    state: "signed-out"
+  expect(accountItem).toMatchObject({
+    title: "Sign out of LinguaLeo plugin",
+    enabled: true
+  });
+  accountItem.action();
+  expect(osd).toHaveBeenCalledExactlyOnceWith("Signed out of LinguaLeo plugin");
+  expect(accountItem.enabled).toBe(false);
+  expect(messages().slice(-2)).toEqual([
+    { type: "lookup", state: { type: "idle" } },
+    { type: "session", state: "signed-out" }
+  ]);
+  emit("phase2-overlay", selection);
+  expect(messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: { type: "sign-in-required" }
   });
   expect(post.mock.calls.map(([url]) => url)).toEqual([
     "https://lingualeo.com/api/auth",
@@ -646,9 +702,76 @@ test(
   signInForReadOnlyLookup
 );
 
-async function reSignInWhileLookupIsPending() {
-  const { loginWindow, post, messages, selection } =
+test.each(["cue changes", "popup is dismissed", "selection changes"])(
+  "sign-in succeeds without starting a stale lookup if the %s",
+  async (change) => {
+    const { loginWindow, messages, post, selection, setSubtitle, signIn } =
+      await startAccountOverlay();
+    post.mockResolvedValueOnce(nativeReply(fixtures.login));
+    emit("phase2-overlay", selection);
+    emit("phase2-overlay", signIn);
+    const id = readyLoginWindow(loginWindow);
+
+    if (change === "cue changes") setSubtitle("New subtitle");
+    else if (change === "popup is dismissed")
+      emit("phase2-overlay", { type: "close-lookup" });
+    else emit("phase2-overlay", { ...selection, end: 3 });
+
+    emit(loginInput, { type: "submit", id, ...credentials });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(post.mock.calls.map(([url]) => url)).toEqual([
+      "https://lingualeo.com/api/auth"
+    ]);
+    expect(messages()).toContainEqual({ type: "session", state: "signed-in" });
+    expect(
+      messages()
+        .filter((message) => message.type === "lookup")
+        .at(-1)
+    ).toEqual({ type: "lookup", state: { type: "idle" } });
+  }
+);
+
+test("failed sign-in keeps the current selection available to retry", async () => {
+  const { loginWindow, messages, post, selection, signIn } =
     await startAccountOverlay();
+  post
+    .mockResolvedValueOnce({ statusCode: 401, text: "" })
+    .mockResolvedValueOnce(nativeReply(fixtures.login))
+    .mockResolvedValueOnce(nativeReply(fixtures.lookup));
+  emit("phase2-overlay", selection);
+
+  function submitSignIn() {
+    emit("phase2-overlay", signIn);
+    emit(loginInput, {
+      type: "submit",
+      id: readyLoginWindow(loginWindow),
+      ...credentials
+    });
+  }
+
+  submitSignIn();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: {
+      type: "sign-in-required",
+      expression: "How are you",
+      message: "Check your sign-in and try again."
+    }
+  });
+  submitSignIn();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: { type: "result", expression: "How are you" }
+  });
+});
+
+async function reSignInWhileLookupIsPending() {
+  const { loginWindow, post, messages, selection, signIn, accountItem } =
+    await startAccountOverlay();
+  if (!accountItem) throw new Error("Expected a Plugin menu sign-out item.");
   let finishStaleLookup: (() => void) | undefined;
   const staleLookup = new Promise((resolve) => {
     finishStaleLookup = () => resolve({ statusCode: 401, text: "" });
@@ -659,8 +782,9 @@ async function reSignInWhileLookupIsPending() {
     .mockResolvedValueOnce(nativeReply(fixtures.login))
     .mockResolvedValueOnce(nativeReply(fixtures.lookup));
 
-  async function signIn() {
-    emit("phase2-overlay", { type: "sign-in" });
+  async function authenticate() {
+    emit("phase2-overlay", selection);
+    emit("phase2-overlay", signIn);
     emit(loginInput, {
       type: "submit",
       id: readyLoginWindow(loginWindow),
@@ -674,20 +798,16 @@ async function reSignInWhileLookupIsPending() {
     ).toEqual({ type: "session", state: "signed-in" });
   }
 
-  await signIn();
-  emit("phase2-overlay", selection);
+  await authenticate();
   expect(post).toHaveBeenCalledTimes(2);
-  emit("phase2-overlay", { type: "sign-out" });
-  await signIn();
+  accountItem.action();
+  await authenticate();
 
   const messageCount = messages().length;
   if (!finishStaleLookup) throw new Error("Expected a pending lookup.");
   finishStaleLookup();
   await vi.advanceTimersByTimeAsync(0);
   expect(messages()).toHaveLength(messageCount);
-
-  emit("phase2-overlay", selection);
-  await vi.advanceTimersByTimeAsync(0);
   expect(post).toHaveBeenCalledTimes(4);
   expect(messages().at(-1)).toMatchObject({
     type: "lookup",

@@ -10,16 +10,11 @@ export type SessionState = "signed-out" | "signing-in" | "signed-in";
 
 export type OverlayMessage =
   | {
-      type:
-        | "ready"
-        | "sign-in"
-        | "sign-out"
-        | "close-lookup"
-        | "overlay-failed";
+      type: "ready" | "close-lookup" | "overlay-failed";
     }
   | { type: "rendered"; cueId: string }
   | { type: "hover"; inside: boolean }
-  | ({ type: "select-expression" } & CueRange)
+  | ({ type: "select-expression" | "sign-in" } & CueRange)
   | { type: "save-translation"; lookupId: number; candidateId: string }
   | { type: "save-custom-translation"; lookupId: number; text: string };
 
@@ -43,6 +38,12 @@ export function canSaveCandidate(
 export type LookupView =
   | { type: "idle" }
   | { type: "loading"; expression: string; selection: CueRange }
+  | {
+      type: "sign-in-required";
+      expression: string;
+      selection: CueRange;
+      message: string;
+    }
   | {
       type: "error";
       message: string;
@@ -146,11 +147,7 @@ export function parseOverlayMessage(
 
   if (
     fields === 1 &&
-    (type === "ready" ||
-      type === "sign-in" ||
-      type === "sign-out" ||
-      type === "close-lookup" ||
-      type === "overlay-failed")
+    (type === "ready" || type === "close-lookup" || type === "overlay-failed")
   )
     return { type };
   if (fields === 3) return parseSaveMessage(value);
@@ -158,7 +155,11 @@ export function parseOverlayMessage(
     return { type, inside: value.inside };
   if (fields === 2 && type === "rendered" && isCueId(cueId))
     return { type, cueId };
-  if (fields === 4 && type === "select-expression" && isCueRange(value))
+  if (
+    fields === 4 &&
+    (type === "select-expression" || type === "sign-in") &&
+    isCueRange(value)
+  )
     return { type, cueId: value.cueId, start: value.start, end: value.end };
 }
 
@@ -188,16 +189,27 @@ function isCandidateSave(value: unknown): value is CandidateSave {
 
 function isLookup(value: unknown): value is LookupView {
   if (!record(value)) return false;
-  if (value.type === "idle") return true;
-  if (value.type === "loading")
-    return typeof value.expression === "string" && isCueRange(value.selection);
-  if (value.type === "error")
-    return (
-      typeof value.message === "string" &&
-      (value.expression === undefined ||
-        typeof value.expression === "string") &&
-      (value.selection === undefined || isCueRange(value.selection))
-    );
+  switch (value.type) {
+    case "idle":
+      return true;
+    case "loading":
+      return (
+        typeof value.expression === "string" && isCueRange(value.selection)
+      );
+    case "sign-in-required":
+      return (
+        typeof value.expression === "string" &&
+        isCueRange(value.selection) &&
+        typeof value.message === "string"
+      );
+    case "error":
+      return (
+        typeof value.message === "string" &&
+        (value.expression === undefined ||
+          typeof value.expression === "string") &&
+        (value.selection === undefined || isCueRange(value.selection))
+      );
+  }
   return (
     value.type === "result" &&
     typeof value.lookupId === "number" &&

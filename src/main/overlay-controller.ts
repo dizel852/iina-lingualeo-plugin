@@ -18,7 +18,8 @@ import {
   type LookupView,
   type MainMessage,
   type OverlayMessage,
-  parseOverlayMessage
+  parseOverlayMessage,
+  type SessionState
 } from "../shared/bridge";
 import { createPlaybackInteraction, type Player } from "./playback-interaction";
 
@@ -41,6 +42,7 @@ interface ControllerOptions {
   readCue(): PrimarySample | null;
   send(message: MainMessage): void;
   onOverlayFailed(): void;
+  onSessionChanged?(state: SessionState): void;
   player: Player;
   pauseOnLookup(): boolean;
   wordSetId(): unknown;
@@ -147,6 +149,7 @@ export function createOverlayController({
   readCue,
   send,
   onOverlayFailed,
+  onSessionChanged,
   player,
   pauseOnLookup,
   wordSetId,
@@ -167,6 +170,7 @@ export function createOverlayController({
   let lookupGeneration = 0;
   let authGeneration = 0;
   let signingIn = false;
+  let pendingSignInLookup: Selection | undefined;
   let currentResult:
     | {
         view: ResultView;
@@ -179,14 +183,18 @@ export function createOverlayController({
 
   const isReady = () => readiness === "ready";
   const canPoll = () => enabled && active && isReady() && !seeking;
-  const postSession = () =>
-    send({
-      type: "session",
-      state: signingIn ? "signing-in" : client.session()
-    });
+  const sessionState = (): SessionState =>
+    signingIn ? "signing-in" : client.session();
+
+  function postSession() {
+    const state = sessionState();
+    onSessionChanged?.(state);
+    if (isReady()) send({ type: "session", state });
+  }
 
   function clearLookup() {
     lookupGeneration += 1;
+    pendingSignInLookup = undefined;
     currentResult = undefined;
     playback.closeLookup();
     if (isReady()) send({ type: "lookup", state: { type: "idle" } });
@@ -212,7 +220,8 @@ export function createOverlayController({
     // An empty sample on the same text track is a gap, not a reason to show native subtitles.
     if (changedTrack || !sample || (sample.text && !cue))
       playback.restorePrimary();
-    if (previousCue && (changedTrack || !cue)) clearLookup();
+    if (previousCue && (changedTrack || !cue || pendingSignInLookup))
+      clearLookup();
     if (cue || previousCue) send({ type: "cue", cue });
   }
 
@@ -248,33 +257,7 @@ export function createOverlayController({
     signingIn = false;
     client.signOut();
     clearLookup();
-    if (isReady()) postSession();
-  }
-
-  async function signIn() {
-    if (signingIn || client.session() === "signed-in") return;
-    const attempt = ++authGeneration;
-    saveStates = new Map();
-    signingIn = true;
     postSession();
-    clearLookup();
-    try {
-      await client.signIn();
-    } catch (error) {
-      if (authGeneration === attempt)
-        send({
-          type: "lookup",
-          state: {
-            type: "error",
-            message: failureMessage(error, "Sign-in failed.")
-          }
-        });
-    } finally {
-      if (authGeneration === attempt) {
-        signingIn = false;
-        postSession();
-      }
-    }
   }
 
   function destination() {
@@ -361,17 +344,6 @@ export function createOverlayController({
     });
   }
 
-  function postLookupError(
-    message: string,
-    expression: string,
-    selection: CueRange
-  ) {
-    send({
-      type: "lookup",
-      state: { type: "error", message, expression, selection }
-    });
-  }
-
   async function fetchLookup(
     expression: string
   ): Promise<{ result: LookupResult } | { error: unknown }> {
@@ -420,6 +392,42 @@ export function createOverlayController({
     postResult();
   }
 
+  function offerSignIn(
+    selection: Selection,
+    message = "Sign in before looking up a subtitle."
+  ) {
+    const { cueId, offsets, expression } = selection;
+    pendingSignInLookup = selection;
+    send({
+      type: "lookup",
+      state: {
+        type: "sign-in-required",
+        message,
+        expression,
+        selection: { cueId, ...offsets }
+      }
+    });
+  }
+
+  function publishLookupFailure(selection: Selection, error: unknown) {
+    const { cueId, offsets, expression } = selection;
+    const message = failureMessage(error, "Lookup failed.");
+
+    if (client.session() === "signed-out" && cue?.id === cueId) {
+      offerSignIn(selection, message);
+    } else {
+      send({
+        type: "lookup",
+        state: {
+          type: "error",
+          message,
+          expression,
+          selection: { cueId, ...offsets }
+        }
+      });
+    }
+  }
+
   async function requestLookup(selection: Selection) {
     const lookupId = ++lookupGeneration;
     const authGenerationAtRequest = authGeneration;
@@ -428,16 +436,13 @@ export function createOverlayController({
     const range = { cueId, ...offsets };
 
     currentResult = undefined;
+    pendingSignInLookup = undefined;
+    if (pauseOnLookup()) playback.beginLookup();
     if (client.session() !== "signed-in") {
       postSession();
-      postLookupError(
-        "Sign in before looking up a subtitle.",
-        expression,
-        range
-      );
+      offerSignIn(selection);
       return;
     }
-    if (pauseOnLookup()) playback.beginLookup();
     send({
       type: "lookup",
       state: { type: "loading", expression, selection: range }
@@ -448,22 +453,54 @@ export function createOverlayController({
     if (authGenerationAtRequest !== authGeneration) return;
     if ("error" in reply) refreshSessionAfterLookupFailure(lookupId);
     if (lookupId !== lookupGeneration) return;
-    if ("error" in reply) {
-      postLookupError(
-        failureMessage(reply.error, "Lookup failed."),
-        expression,
-        range
+    if ("error" in reply) publishLookupFailure(selection, reply.error);
+    else
+      publishLookupResult(
+        lookupId,
+        selection,
+        reply.result,
+        pendingKeyAtLookup
       );
-      return;
-    }
-    publishLookupResult(lookupId, selection, reply.result, pendingKeyAtLookup);
   }
 
-  async function lookup({
-    cueId: requestedId,
-    start,
-    end
-  }: Extract<OverlayMessage, { type: "select-expression" }>) {
+  async function finishSignIn(selection: Selection, failure?: string) {
+    signingIn = false;
+    postSession();
+    poll();
+    if (client.session() === "signed-in") {
+      if (selection === pendingSignInLookup) await requestLookup(selection);
+      else if (pendingSignInLookup) clearLookup();
+    } else if (failure && selection === pendingSignInLookup) {
+      offerSignIn(selection, failure);
+    }
+  }
+
+  async function signIn({ cueId, start, end }: CueRange) {
+    if (signingIn || client.session() === "signed-in") return;
+    poll();
+    const selection = pendingSignInLookup;
+
+    if (
+      !selection ||
+      selection.cueId !== cueId ||
+      selection.offsets.start !== start ||
+      selection.offsets.end !== end
+    )
+      return;
+    const attempt = ++authGeneration;
+    saveStates = new Map();
+    signingIn = true;
+    postSession();
+    let failure: string | undefined;
+    try {
+      await client.signIn();
+    } catch (error) {
+      failure = failureMessage(error, "Sign-in failed.");
+    }
+    if (authGeneration === attempt) await finishSignIn(selection, failure);
+  }
+
+  async function lookup({ cueId: requestedId, start, end }: CueRange) {
     if (!canPoll()) return;
     poll();
     if (!cue || cue.id !== requestedId) return;
@@ -472,6 +509,7 @@ export function createOverlayController({
     if (!selection) {
       if (end <= cue.text.length && end - start > maxLookupLength) {
         lookupGeneration += 1;
+        pendingSignInLookup = undefined;
         currentResult = undefined;
         send({
           type: "lookup",
@@ -676,6 +714,8 @@ export function createOverlayController({
       if (!value) playback.setHovered(false);
     },
     setEnabled,
+    sessionState,
+    signOut,
     overlayFailed,
     overlayLoaded() {
       readiness = "waiting";
@@ -731,10 +771,7 @@ export function createOverlayController({
           markRendered(message.cueId);
           break;
         case "sign-in":
-          await signIn();
-          break;
-        case "sign-out":
-          signOut();
+          await signIn(message);
           break;
         case "close-lookup":
           clearLookup();

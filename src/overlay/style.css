@@ -15,7 +15,7 @@ body {
   pointer-events: none;
 }
 
-.overlay :is(.account > button, .cue, .panel) {
+.overlay :is(.cue, .panel) {
   pointer-events: auto;
 }
 
@@ -23,14 +23,6 @@ body {
 .lookup-backdrop {
   position: fixed;
   inset: 0;
-}
-
-.account {
-  margin: 0.75rem;
-}
-
-.account > button {
-  position: relative;
 }
 
 .cue {
@@ -223,6 +215,17 @@ button:focus-visible {
   overflow: auto;
   overscroll-behavior: contain;
   padding-top: 0.35rem;
+}
+
+.lookup-sign-in {
+  align-self: start;
+  min-block-size: 24px;
+  margin: 0.5rem 2px 3px;
+  padding: 0.25em 0.6em;
+}
+
+.lookup-sign-in[aria-disabled="true"] {
+  opacity: 0.65;
 }
 
 .translation-results {

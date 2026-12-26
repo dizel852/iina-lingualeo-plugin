@@ -2,7 +2,8 @@ import { createLinguaLeoClient } from "../lingualeo/client";
 import {
   encodeMainMessage,
   overlayInput,
-  overlayOutput
+  overlayOutput,
+  type SessionState
 } from "../shared/bridge";
 import { createIinaTransport } from "./iina-transport";
 import { createLinguaLeoSession } from "./lingualeo-session";
@@ -26,6 +27,7 @@ let surface: "unloaded" | "loading" | "loaded" = "unloaded";
 let visible = false;
 let clickable = false;
 let polling: ReturnType<typeof setInterval> | undefined;
+const signOutTitle = "Sign out of LinguaLeo plugin";
 
 function sync() {
   if (enabled && windowOpen && surface === "unloaded") {
@@ -106,8 +108,24 @@ function handleWindowLoaded() {
   readPreference();
 }
 
+function updateAccountMenu(state: SessionState) {
+  accountItem.title =
+    state === "signing-in" ? "Cancel LinguaLeo sign-in" : signOutTitle;
+  accountItem.enabled = state !== "signed-out";
+}
+
 function handleWindowMainChanged(main: boolean) {
-  if (main) readPreference();
+  if (!main) return;
+  readPreference();
+  updateAccountMenu(controller.sessionState());
+}
+
+function endAccountSession() {
+  if (!accountItem.enabled) return;
+  const signingIn = controller.sessionState() === "signing-in";
+
+  controller.signOut();
+  if (!signingIn) core.osd("Signed out of LinguaLeo plugin");
 }
 
 function handleOverlayMessage(payload: unknown) {
@@ -157,6 +175,7 @@ const controller = createOverlayController({
   send: (message) =>
     overlay.postMessage(overlayOutput, encodeMainMessage(message)),
   onOverlayFailed: stopOverlay,
+  onSessionChanged: updateAccountMenu,
   player: {
     isPaused: () => mpv.getFlag("pause"),
     pause: () => core.pause(),
@@ -175,7 +194,15 @@ const toggle = menu.item(
   "Show LinguaLeo overlay",
   withOverlayFallback(toggleOverlay)
 );
+const accountItem = menu.item(
+  signOutTitle,
+  withOverlayFallback(endAccountSession),
+  {
+    enabled: false
+  }
+);
 menu.addItem(toggle);
+menu.addItem(accountItem);
 
 let consumedPrimaryToggle = false;
 input.onKeyDown("v", handlePrimarySubtitleToggle, input.PRIORITY_HIGH);
