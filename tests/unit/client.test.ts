@@ -38,7 +38,7 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
   expect(
     lookup.candidates
       .slice(0, 2)
-      .map(({ sourceIds, context }) => [sourceIds, context])
+      .map(({ sourceIds, usageExample }) => [sourceIds, usageExample])
   ).toEqual([
     [{ id: "7", translationId: "101" }, "First example."],
     [{ id: "7", translationId: "102" }, "Different example."]

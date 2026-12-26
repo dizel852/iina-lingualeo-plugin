@@ -225,25 +225,44 @@ function translationLabel(
   return membership ? `${label ?? text} — ${membership}` : label;
 }
 
-function highlightSourceExpression(example: string, expression: string) {
-  if (!expression.trim()) return example;
-  const literal = expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const wordCharacter = "[\\p{L}\\p{M}\\p{N}_]";
-  const wordJoiner = "['’\\-‐‑]?";
-  const matches = example.matchAll(
-    new RegExp(
-      `(?<!${wordCharacter}${wordJoiner})${literal}(?!${wordJoiner}${wordCharacter})`,
-      "giu"
-    )
-  );
-  const parts = [];
-  let end = 0;
+function sourceExpressionRanges(example: string, expression: string) {
+  const expressionWords = subtitleWords(expression);
+  const firstWord = expressionWords[0];
+  const lastWord = expressionWords.at(-1);
+  const ranges: { start: number; end: number }[] = [];
 
-  for (const { 0: match, index } of matches) {
-    parts.push(example.slice(end, index), <mark key={index}>{match}</mark>);
-    end = index + match.length;
+  if (!firstWord || !lastWord) return ranges;
+  const words = subtitleWords(example);
+  const starts = new Set(words.map(({ start }) => start));
+  const ends = new Set(words.map(({ end }) => end));
+  const literal = expression.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // A zero-width match also finds overlapping occurrences, such as “no no no”.
+  const matches = example.matchAll(new RegExp(`(?=${literal})`, "giu"));
+
+  for (const { index } of matches) {
+    if (!starts.has(index + firstWord.start) || !ends.has(index + lastWord.end))
+      continue;
+    const end = index + expression.length;
+    const previous = ranges.at(-1);
+
+    if (previous && index < previous.end) previous.end = end;
+    else ranges.push({ start: index, end });
   }
-  return [...parts, example.slice(end)];
+  return ranges;
+}
+
+function highlightSourceExpression(example: string, expression: string) {
+  const parts = [];
+  let previousEnd = 0;
+
+  for (const { start, end } of sourceExpressionRanges(example, expression)) {
+    parts.push(
+      example.slice(previousEnd, start),
+      <mark key={start}>{example.slice(start, end)}</mark>
+    );
+    previousEnd = end;
+  }
+  return [...parts, example.slice(previousEnd)];
 }
 
 type LookupResultView = Extract<LookupView, { type: "result" }>;

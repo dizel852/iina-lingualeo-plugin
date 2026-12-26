@@ -6,7 +6,7 @@ export interface LanguagePair {
 export interface TranslationCandidate {
   readonly id: string;
   readonly text: string;
-  readonly context?: string;
+  readonly usageExample?: string;
   readonly partOfSpeech?: string;
   readonly imageUrl?: string;
   readonly inVocabulary?: boolean;

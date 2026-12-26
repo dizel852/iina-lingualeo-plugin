@@ -158,8 +158,14 @@ test("shows usage examples inside their rows and highlights whole source matches
 });
 
 test.each([
-  ["run", "Run, running, brunch, run’s, and ‘run’.", ["Run", "run"]],
-  ["a+b", "A+B, aaab, and a+b.", ["A+B", "a+b"]]
+  [
+    "run",
+    "Run, running, brunch, run’s, ‘run’, and _run.",
+    ["Run", "run", "run"]
+  ],
+  ["a+b", "A+B, aaab, and a+b.", ["A+B", "a+b"]],
+  ["I know—", "I know—let me explain.", ["I know—"]],
+  ["no no", "No no no!", ["No no no"]]
 ])(
   "matches %s literally at word boundaries",
   (expression, usageExample, highlights) => {

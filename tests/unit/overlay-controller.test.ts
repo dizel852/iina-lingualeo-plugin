@@ -660,10 +660,10 @@ test("keeps usage examples on their own lookup rows without sending them on save
   wordSetId.mockReturnValue(42);
   lookup.mockResolvedValueOnce({
     candidates: [
-      { id: "0", text: "first", context: "She said, ‘Hello!’" },
-      { id: "1", text: "first", context: "He replied, ‘hello.’" },
+      { id: "0", text: "first", usageExample: "She said, ‘Hello!’" },
+      { id: "1", text: "first", usageExample: "He replied, ‘hello.’" },
       { id: "2", text: "second" },
-      { id: "3", text: "third", context: "Say hello.", inVocabulary: true }
+      { id: "3", text: "third", usageExample: "Say hello.", inVocabulary: true }
     ]
   });
   await controller.receive(select(cue, 0, 5));
