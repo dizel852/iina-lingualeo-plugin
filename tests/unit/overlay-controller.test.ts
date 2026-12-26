@@ -569,6 +569,102 @@ test.each(["unknown", "throws"])(
   savesOnlyOnceAfterUnconfirmedWrite
 );
 
+test("adds trimmed custom text to the current word set and shows it only in that popup", async () => {
+  const { controller, send, cue, add, wordSetId } =
+    await setupSignedInCue("How are you?");
+  wordSetId.mockReturnValue(42);
+  const selection = select(cue, 0, 12);
+  await controller.receive(selection);
+  const result = lookupUpdates(send).at(-1);
+
+  if (result?.type !== "result") throw Error("missing lookup result");
+  const custom = {
+    type: "save-custom-translation",
+    lookupId: result.lookupId,
+    text: "  Как дела?  "
+  };
+  await controller.receive({ ...custom, lookupId: result.lookupId + 1 });
+  await controller.receive({ ...custom, text: "   " });
+  await controller.receive({ ...custom, text: "a".repeat(501) });
+  await controller.receive({ ...custom, text: ["Как дела?"] });
+  await controller.receive({ ...custom, expression: "forged" });
+  await controller.receive({ ...custom, text: " fixture " });
+  expect(add).not.toHaveBeenCalled();
+
+  await controller.receive(custom);
+  await controller.receive({ ...custom, text: "Как поживаете?" });
+  await controller.receive({
+    type: "save-translation",
+    lookupId: result.lookupId,
+    candidateId: "1"
+  });
+  expect(add).toHaveBeenCalledExactlyOnceWith({
+    expression: "How are you?",
+    translation: "Как дела?",
+    wordSetId: 42
+  });
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    type: "result",
+    candidates: [
+      { text: "fixture" },
+      { text: "Как дела?", save: { state: "saved" } }
+    ]
+  });
+  await controller.receive({ type: "close-lookup" });
+  await controller.receive(selection);
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    type: "result",
+    candidates: [{ text: "fixture" }]
+  });
+});
+
+test("a rejected custom save can be corrected, but an uncertain write stays blocked", async () => {
+  const { controller, send, cue, lookup, add, wordSetId } =
+    await setupSignedInCue("How are you?");
+  wordSetId.mockReturnValue(42);
+  lookup.mockResolvedValue({ candidates: [] });
+  const selection = select(cue, 0, 12);
+  await controller.receive(selection);
+  const result = lookupUpdates(send).at(-1);
+
+  if (result?.type !== "result") throw Error("missing lookup result");
+  const custom = {
+    type: "save-custom-translation",
+    lookupId: result.lookupId,
+    text: "Как дела?"
+  };
+  add.mockResolvedValueOnce({ state: "rejected", reason: "application" });
+  await controller.receive(custom);
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [{ text: "Как дела?", save: { state: "rejected" } }]
+  });
+  add.mockResolvedValueOnce({ state: "unknown", reason: "timeout" });
+  await controller.receive({ ...custom, text: "Как вы?" });
+  await controller.receive({ ...custom, text: "Как поживаете?" });
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [{ text: "Как вы?", save: { state: "unknown" } }]
+  });
+
+  await controller.receive({ type: "close-lookup" });
+  await controller.receive(selection);
+  const reopened = lookupUpdates(send).at(-1);
+
+  if (reopened?.type !== "result") throw Error("missing lookup result");
+  expect(reopened.candidates).toEqual([]);
+  await controller.receive({
+    ...custom,
+    lookupId: reopened.lookupId,
+    text: "Как вы?"
+  });
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [{ text: "Как вы?", save: { state: "unknown" } }]
+  });
+  expect(add.mock.calls.map(([entry]) => entry.translation)).toEqual([
+    "Как дела?",
+    "Как вы?"
+  ]);
+});
+
 test.each(["rejected", "unknown"] as const)(
   "only a rejection allows another choice in the same popup after a %s outcome",
   async function chooseAfterSave(state) {

@@ -21,7 +21,7 @@ bun run pack
 
 1. Play a video with an English primary text subtitle track. In the player, choose **Plugin → Show LinguaLeo overlay**.
 2. Click **Sign in to LinguaLeo** to open the separate sign-in window. Review the warning that IINA follows redirects and may retain cookies after plugin sign-out. The plugin starts signed out and makes no LinguaLeo requests until you submit the form. Use your own account and only a sign-in flow LinguaLeo permits.
-3. After signing in, click a word or drag across words to look up a phrase. Click one translation row to add the word or phrase with that translation to your LinguaLeo vocabulary. The popup stays open and marks the translation when the save is confirmed.
+3. After signing in, click a word or drag across words to look up a phrase. Click a suggested translation to add it to your LinguaLeo vocabulary. If the translation you want is missing, choose **Add own translation** at the bottom, enter it, then click **Save** or press Enter. The popup stays open and marks the translation when LinguaLeo confirms the save. When you look up the expression again, the suggestions come from LinguaLeo; the plugin doesn’t keep a separate list of your custom translations.
 
 Bitmap subtitles aren’t interactive. IINA still controls the secondary subtitle track.
 

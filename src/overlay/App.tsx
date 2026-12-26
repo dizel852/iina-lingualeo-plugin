@@ -1,6 +1,9 @@
 import {
   Fragment,
+  type ChangeEvent,
+  type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent,
+  type SubmitEvent,
   type PointerEvent,
   useCallback,
   useEffect,
@@ -18,7 +21,10 @@ import {
   canSaveCandidate,
   type CandidateSave,
   type CueRange,
+  customTranslationId,
+  hasSuggestedTranslation,
   type LookupView,
+  maxCustomTranslationLength,
   type OverlayMessage,
   type SessionState
 } from "../shared/bridge";
@@ -316,6 +322,10 @@ function TranslationRow({
   );
 }
 
+function focusCustomInput(input: HTMLInputElement | null) {
+  input?.focus();
+}
+
 function TranslationList({
   lookup,
   signedIn,
@@ -326,6 +336,24 @@ function TranslationList({
   send: AppProps["send"];
 }) {
   const submitted = useRef<LookupView>(undefined);
+  const restoreAddFocus = useRef(false);
+  const [draft, setDraft] = useState<string>();
+  const [duplicate, setDuplicate] = useState(false);
+  const customFinished = lookup.completedCandidateId === customTranslationId;
+  const editing = draft !== undefined && !lookup.completedCandidateId;
+  const text = draft?.trim();
+  const feedbackId = useId();
+
+  function saveErrors() {
+    const errors = new Set<string>();
+    for (const row of lookup.candidates) {
+      if (row.id === customTranslationId && (!editing || text !== row.text))
+        continue;
+      if (row.save && "message" in row.save)
+        errors.add(`${row.text}: ${row.save.message}`);
+    }
+    return [...errors].join(" ");
+  }
 
   function saveFeedback() {
     if (lookup.saveUnavailable)
@@ -339,12 +367,8 @@ function TranslationList({
       return `Saved to LinguaLeo: ${completed.text}`;
     if (completed?.save?.state === "unknown")
       return `${completed.text}: ${completed.save.message}`;
-    const errors = new Set(
-      lookup.candidates.flatMap(({ text, save }) =>
-        save && "message" in save ? [`${text}: ${save.message}`] : []
-      )
-    );
-    return [...errors].join(" ");
+    if (editing && duplicate) return "That translation is already in the list.";
+    return saveErrors();
   }
 
   const feedback = saveFeedback();
@@ -354,18 +378,75 @@ function TranslationList({
     !!lookup.saving ||
     !!lookup.completedCandidateId;
 
-  function saveTranslation(candidateId: string) {
-    if (submitted.current === lookup) return;
+  function submitTranslation(
+    message: Extract<
+      OverlayMessage,
+      { type: "save-translation" | "save-custom-translation" }
+    >
+  ) {
+    if (saveDisabled || submitted.current === lookup) return;
     submitted.current = lookup;
-    send({ type: "save-translation", lookupId: lookup.lookupId, candidateId });
+    send(message);
+  }
+
+  function saveTranslation(candidateId: string) {
+    submitTranslation({
+      type: "save-translation",
+      lookupId: lookup.lookupId,
+      candidateId
+    });
+  }
+
+  function startCustomTranslation() {
+    setDraft("");
+  }
+
+  function confirmCustomTranslation(event: SubmitEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!text || saveDisabled) return;
+    if (hasSuggestedTranslation(lookup.candidates, text)) {
+      setDuplicate(true);
+      return;
+    }
+    submitTranslation({
+      type: "save-custom-translation",
+      lookupId: lookup.lookupId,
+      text
+    });
+  }
+
+  function cancelCustomTranslation() {
+    if (lookup.saving || submitted.current === lookup) return;
+    restoreAddFocus.current = true;
+    setDuplicate(false);
+    setDraft(undefined);
+  }
+
+  function focusAddRow(button: HTMLButtonElement | null) {
+    if (!button || !restoreAddFocus.current) return;
+    restoreAddFocus.current = false;
+    button.focus();
+  }
+
+  function updateCustomDraft(event: ChangeEvent<HTMLInputElement>) {
+    setDraft(event.currentTarget.value);
+    setDuplicate(false);
+  }
+
+  function cancelFromKeyboard(event: ReactKeyboardEvent<HTMLFormElement>) {
+    if (event.key !== "Escape") return;
+    event.stopPropagation();
+    if (event.nativeEvent.isComposing) return;
+    event.preventDefault();
+    cancelCustomTranslation();
   }
 
   return (
     <div className="translation-results">
-      {lookup.candidates.length ? (
-        // biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none.
-        <ul className="translations" role="list">
-          {lookup.candidates.map((candidate) => (
+      {/* biome-ignore lint/a11y/noRedundantRoles: WebKit drops list semantics with list-style: none. */}
+      <ul className="translations" role="list">
+        {lookup.candidates.map((candidate) =>
+          candidate.id !== customTranslationId || customFinished ? (
             <TranslationRow
               key={candidate.id}
               candidate={candidate}
@@ -373,12 +454,65 @@ function TranslationList({
               saveDisabled={saveDisabled}
               saveTranslation={saveTranslation}
             />
-          ))}
-        </ul>
-      ) : (
-        <p role="status">No translations found.</p>
-      )}
-      <p className="save-feedback" role="status">
+          ) : null
+        )}
+        {!customFinished && (
+          <li>
+            {editing ? (
+              <form
+                className="translation-row"
+                data-state="editing"
+                onSubmit={confirmCustomTranslation}
+                onKeyDown={cancelFromKeyboard}
+              >
+                <input
+                  ref={focusCustomInput}
+                  name="translation"
+                  aria-label="Custom translation"
+                  aria-invalid={duplicate || undefined}
+                  aria-describedby={feedback ? feedbackId : undefined}
+                  data-clickable
+                  value={draft}
+                  maxLength={maxCustomTranslationLength}
+                  readOnly={saveDisabled}
+                  onChange={updateCustomDraft}
+                />
+                <div className="custom-translation-actions">
+                  <button
+                    type="submit"
+                    data-clickable
+                    disabled={!text || saveDisabled}
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    data-clickable
+                    disabled={lookup.saving}
+                    onClick={cancelCustomTranslation}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <button
+                ref={focusAddRow}
+                type="button"
+                data-clickable
+                className="translation-row"
+                data-state="empty"
+                disabled={saveDisabled}
+                onClick={startCustomTranslation}
+              >
+                <span className="translation-copy">Add own translation</span>
+                <TranslationIcon />
+              </button>
+            )}
+          </li>
+        )}
+      </ul>
+      <p id={feedbackId} className="save-feedback" role="status">
         {feedback}
       </p>
     </div>

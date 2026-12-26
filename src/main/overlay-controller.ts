@@ -13,6 +13,8 @@ import {
   canSaveCandidate,
   type CandidateSave,
   type CueRange,
+  customTranslationId,
+  hasSuggestedTranslation,
   type LookupView,
   type MainMessage,
   type OverlayMessage,
@@ -336,6 +338,8 @@ export function createOverlayController({
       set === undefined ? [...view.candidates] : lookupRows(view, set);
 
     function compareLookupRows(left: LookupRow, right: LookupRow) {
+      if (left.id === customTranslationId) return 1;
+      if (right.id === customTranslationId) return -1;
       if (left.inVocabulary !== right.inVocabulary)
         return right.inVocabulary ? 1 : -1;
       return (
@@ -523,35 +527,74 @@ export function createOverlayController({
     return currentResult;
   }
 
-  async function saveTranslation({
-    lookupId,
-    candidateId
-  }: Extract<OverlayMessage, { type: "save-translation" }>) {
+  function customCandidate(
+    view: ResultView,
+    text: string
+  ): LookupRow | undefined {
+    if (!hasSuggestedTranslation(view.candidates, text))
+      return { id: customTranslationId, text };
+  }
+
+  function stageSaveRow(
+    view: ResultView,
+    candidate: LookupRow,
+    previous: CandidateSave | undefined
+  ) {
+    if (candidate.id !== customTranslationId)
+      return canSaveCandidate(previous, candidate.inVocabulary);
+    view.candidates = [
+      ...view.candidates.filter(({ id }) => id !== customTranslationId),
+      candidate
+    ];
+    if (previous?.state !== "unknown") return true;
+    view.completedCandidateId = candidate.id;
+    postResult();
+    return false;
+  }
+
+  async function saveTranslation(
+    message: Extract<
+      OverlayMessage,
+      { type: "save-translation" | "save-custom-translation" }
+    >
+  ) {
     if (pendingSaveKey !== undefined) return;
+    const { lookupId } = message;
     const result = revalidateSaveLookup(lookupId);
 
     if (result?.wordSetId === undefined || result.view.completedCandidateId)
       return;
     const { view, wordSetId: set } = result;
-    const candidate = view.candidates.find(({ id }) => id === candidateId);
+    const candidate =
+      message.type === "save-custom-translation"
+        ? customCandidate(view, message.text)
+        : view.candidates.find(({ id }) => id === message.candidateId);
 
     if (!candidate) return;
-    const entry = {
+    await submitSave(view, candidate, {
       expression: view.expression,
       translation: candidate.text,
       wordSetId: set
-    };
+    });
+  }
+
+  async function submitSave(
+    view: ResultView,
+    candidate: LookupRow,
+    entry: VocabularyEntry
+  ) {
     const states = saveStates;
     const key = saveKey(entry);
+    const previous = states.get(key);
 
-    if (!canSaveCandidate(states.get(key), candidate.inVocabulary)) return;
+    if (!stageSaveRow(view, candidate, previous)) return;
     let outcome: SaveResult["state"];
     pendingSaveKey = key;
     try {
       outcome = await persistTranslation(entry, states);
       // Lock the originating popup before any bridge update can fail.
-      if (outcome !== "rejected") view.completedCandidateId = candidateId;
-      revalidateSaveLookup(lookupId);
+      if (outcome !== "rejected") view.completedCandidateId = candidate.id;
+      revalidateSaveLookup(view.lookupId);
     } finally {
       pendingSaveKey = undefined;
     }
@@ -701,6 +744,7 @@ export function createOverlayController({
           await lookup(message);
           break;
         case "save-translation":
+        case "save-custom-translation":
           await saveTranslation(message);
           break;
       }

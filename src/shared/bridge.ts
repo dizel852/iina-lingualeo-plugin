@@ -2,6 +2,8 @@ import { maxCueLength, type SubtitleCue } from "../domain/subtitle";
 
 export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
+export const customTranslationId = "custom";
+export const maxCustomTranslationLength = 500;
 
 export type SessionState = "signed-out" | "signing-in" | "signed-in";
 
@@ -17,7 +19,8 @@ export type OverlayMessage =
   | { type: "rendered"; cueId: string }
   | { type: "hover"; inside: boolean }
   | ({ type: "select-expression" } & CueRange)
-  | { type: "save-translation"; lookupId: number; candidateId: string };
+  | { type: "save-translation"; lookupId: number; candidateId: string }
+  | { type: "save-custom-translation"; lookupId: number; text: string };
 
 export interface CueRange {
   cueId: string;
@@ -64,6 +67,15 @@ export type LookupView =
       }[];
     };
 
+export function hasSuggestedTranslation(
+  candidates: Extract<LookupView, { type: "result" }>["candidates"],
+  text: string
+) {
+  return candidates.some(
+    (row) => row.id !== customTranslationId && row.text === text
+  );
+}
+
 export type MainMessage =
   | { type: "hello" }
   | { type: "cue"; cue: SubtitleCue | null }
@@ -99,11 +111,35 @@ function isCueRange(value: unknown): value is CueRange {
   );
 }
 
+function parseSaveMessage(
+  value: Record<string, unknown>
+): OverlayMessage | undefined {
+  const { type, lookupId, candidateId, text } = value;
+
+  if (
+    typeof lookupId !== "number" ||
+    !Number.isSafeInteger(lookupId) ||
+    lookupId <= 0
+  )
+    return;
+  if (
+    type === "save-translation" &&
+    typeof candidateId === "string" &&
+    /^[0-9]{1,16}$/.test(candidateId)
+  )
+    return { type, lookupId, candidateId };
+  if (type !== "save-custom-translation" || typeof text !== "string") return;
+  const trimmed = text.trim();
+
+  if (trimmed && text.length <= maxCustomTranslationLength)
+    return { type, lookupId, text: trimmed };
+}
+
 export function parseOverlayMessage(
   value: unknown
 ): OverlayMessage | undefined {
   if (!record(value)) return;
-  const { type, cueId, lookupId, candidateId } = value;
+  const { type, cueId } = value;
   const fields = Object.keys(value).length;
 
   if (
@@ -115,16 +151,7 @@ export function parseOverlayMessage(
       type === "overlay-failed")
   )
     return { type };
-  if (
-    fields === 3 &&
-    type === "save-translation" &&
-    typeof lookupId === "number" &&
-    Number.isSafeInteger(lookupId) &&
-    lookupId > 0 &&
-    typeof candidateId === "string" &&
-    /^[0-9]{1,16}$/.test(candidateId)
-  )
-    return { type, lookupId, candidateId };
+  if (fields === 3) return parseSaveMessage(value);
   if (fields === 2 && type === "hover" && typeof value.inside === "boolean")
     return { type, inside: value.inside };
   if (fields === 2 && type === "rendered" && isCueId(cueId))
