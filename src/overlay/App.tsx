@@ -588,9 +588,16 @@ export function App({
 
     if (!popup || !root) return;
     const place = () => placeLookupPopup(root, popup, replacePrimary);
+    const header = popup.querySelector(".panel-header");
+    const observer = new ResizeObserver(place);
+
+    if (header) observer.observe(header);
     place();
     window.addEventListener("resize", place);
-    return () => window.removeEventListener("resize", place);
+    return function stopPlacingPopup() {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+    };
   }, [cue, lookup, replacePrimary]);
 
   // WebKit need not send a leave event when the hovered cue or popup is removed.

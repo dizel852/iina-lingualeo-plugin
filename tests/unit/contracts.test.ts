@@ -4,7 +4,7 @@ import { parseLookup } from "../../src/lingualeo/contracts";
 
 test.each([
   ["https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3", true],
-  ["https://audiocdn.lingualeo.com/v2/2/how-are-you.mp3", true],
+  ["https://audiocdn.lingualeo.com/v2/2/how-are-you.mp3?v=2#clip", true],
   ["http://audiocdn.lingualeo.com/jungle.mp3", false],
   ["https://audiocdn.lingualeo.com.example.com/jungle.mp3", false],
   ["https://user@audiocdn.lingualeo.com/jungle.mp3", false],

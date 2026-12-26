@@ -1,62 +1,29 @@
 import { useLayoutEffect, useRef, useState } from "react";
-
-type Playback = "idle" | "loading" | "playing" | "failed";
-
-function releaseClip(clip: HTMLAudioElement) {
-  clip.pause();
-  clip.removeAttribute("src");
-  clip.load();
-}
+import { type Playback, playPronunciation } from "./pronunciation-playback";
 
 export function PronunciationButton({ url }: { url: string }) {
-  const activeClip = useRef<HTMLAudioElement | null>(null);
+  const stopClip = useRef<(() => void) | null>(null);
   const [playback, setPlayback] = useState<Playback>("idle");
 
   useLayoutEffect(() => {
-    return () => {
-      const clip = activeClip.current;
-      activeClip.current = null;
-      if (clip) releaseClip(clip);
+    return function releaseActiveClip() {
+      stopClip.current?.();
+      stopClip.current = null;
     };
   }, []);
 
-  function finish(clip: HTMLAudioElement, next: "idle" | "failed") {
-    if (clip !== activeClip.current) return;
-    activeClip.current = null;
-    releaseClip(clip);
-    setPlayback(next);
+  function updatePlayback(state: Playback) {
+    if (state === "idle" || state === "failed") stopClip.current = null;
+    setPlayback(state);
   }
 
   function togglePlayback() {
-    const current = activeClip.current;
-
-    if (current) {
-      finish(current, "idle");
-      return;
+    if (stopClip.current) {
+      stopClip.current();
+      updatePlayback("idle");
+    } else {
+      stopClip.current = playPronunciation(url, updatePlayback);
     }
-    const clip = new Audio();
-    activeClip.current = clip;
-    setPlayback("loading");
-
-    function update(next: "loading" | "playing") {
-      if (clip === activeClip.current) setPlayback(next);
-    }
-
-    function complete() {
-      finish(clip, "idle");
-    }
-
-    function fail() {
-      finish(clip, "failed");
-    }
-
-    clip.onplaying = () => update("playing");
-    clip.onwaiting = () => update("loading");
-    clip.onpause = complete;
-    clip.onended = complete;
-    clip.onerror = fail;
-    clip.src = url;
-    void clip.play().catch(fail);
   }
 
   return (

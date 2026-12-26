@@ -671,6 +671,7 @@ export function createOverlayController({
     },
     close() {
       playback.invalidatePause();
+      if (isReady()) send({ type: "lookup", state: { type: "idle" } });
       readiness = "unloaded";
       active = false;
       signOut();

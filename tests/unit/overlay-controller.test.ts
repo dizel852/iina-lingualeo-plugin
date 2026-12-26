@@ -299,6 +299,21 @@ test("sign-in and explicitly requested lookup expose renderable fields only", as
   expect(signOut).toHaveBeenCalledTimes(1);
 });
 
+test("closing the player clears the popup without resuming playback", async () => {
+  const { controller, cue, send, resume } =
+    await setupSignedInCue("How are you?");
+  await controller.receive(select(cue, 0, 11));
+  send.mockClear();
+
+  controller.close();
+
+  expect(send).toHaveBeenCalledWith({
+    type: "lookup",
+    state: { type: "idle" }
+  });
+  expect(resume).not.toHaveBeenCalled();
+});
+
 test("hiding the same subtitle track dismisses the lookup and releases its pause", async () => {
   const {
     controller,
