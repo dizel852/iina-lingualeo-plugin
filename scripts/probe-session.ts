@@ -3,7 +3,7 @@ import { inspect } from "node:util";
 import type { VocabularyEntry } from "@/domain/vocabulary";
 import type { createLinguaLeoClient } from "@/lingualeo/client";
 import { type LookupResult, savePayload } from "@/lingualeo/contracts";
-import { ApiError } from "@/lingualeo/transport";
+import { ApiError, endpoints, type Transport } from "@/lingualeo/transport";
 
 export interface ProbeIO {
   ask(label: string, secret?: boolean): Promise<string>;
@@ -15,6 +15,26 @@ const pair = { source: "en", target: "ru" };
 
 function display(value: string): string {
   return inspect(value, { maxStringLength: Infinity });
+}
+
+export function traceProbeTransport(
+  send: Transport,
+  print: ProbeIO["print"],
+  showSaveResponse: boolean
+): Transport {
+  return async function sendWithTrace(request) {
+    const operation = Object.entries(endpoints).find(
+      ([, url]) => url === request.url
+    )?.[0];
+    const start = performance.now();
+    const response = await send(request);
+    const elapsedMs = Math.round(performance.now() - start);
+
+    print(`${operation}: HTTP ${response.status} (${elapsedMs} ms)`);
+    if (showSaveResponse && request.url === endpoints.save)
+      print(`SetWords response body: ${display(response.text)}`);
+    return response;
+  };
 }
 
 async function collectEntry(

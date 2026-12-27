@@ -20,4 +20,6 @@ After a signed-in lookup, enter `save`. Use a disposable expression, pick a spec
 
 Review the preview, then type `ADD ONCE` only if you intend to submit that exact write. Anything else cancels. The probe exits after one submitted attempt and doesn’t retry. If the outcome is unclear, check the official LinguaLeo vocabulary before considering a retry.
 
+To debug an unexpected save response, run `bun run api:probe --permitted-live --show-save-response`. The probe prints the `SetWords` response body as escaped text before reporting the outcome, even if it isn’t valid JSON. It does not show headers or sign-in and lookup response bodies. Review and redact the body before sharing it; it may contain private account or vocabulary data. This option does not change save validation or approval.
+
 See the [API contracts](api-contracts.md) for what the original checks verified and what remains unknown.
