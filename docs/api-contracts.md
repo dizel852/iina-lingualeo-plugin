@@ -18,7 +18,7 @@ An unrelated captured training call sent cookies named `remember` (matching the 
 
 ## Lookup pronunciation audio
 
-For `jungle`, the account owner supplied a lookup response with top-level `sound_url`: `https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3`. The plugin accepts HTTPS MP3 URLs matching that CDN path format on the exact host and ignores unsupported or missing URLs without failing the lookup. The same rule applies to phrase lookups, but phrase recordings have not been verified with a live response.
+The account owner supplied lookup responses for `jungle` and `miss` with a top-level `sound_url`. The plugin accepts URLs beginning with `https://audiocdn.lingualeo.com/` whose path ends in `.mp3` before any query or fragment. Filenames may contain punctuation such as the `==` in `bWlzcw==abb84e0d.mp3`, but the URL must not contain raw whitespace, control characters, or backslashes. Missing or unsupported URLs leave the translations available without a speaker. The same rule applies to phrase lookups, but phrase recordings have not been verified with a live response.
 
 Only the overlay can request the clip, and only after the user activates the speaker. The overlay's media policy allows that CDN origin only; native HTTP routes and the manifest are unchanged. The WebView makes the media request without adding plugin authentication headers or session credentials. Real CDN playback and WebView cookie behavior have not been verified on stock IINA.
 
