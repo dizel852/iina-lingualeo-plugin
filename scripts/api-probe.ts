@@ -2,21 +2,29 @@ import { stdin, stdout } from "node:process";
 import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 
-import { runProbe } from "./probe-session";
+import { runProbe, traceProbeTransport } from "./probe-session";
 import { createBunTransport } from "@/lingualeo/bun-transport";
 import { createLinguaLeoClient } from "@/lingualeo/client";
-import { endpoints } from "@/lingualeo/transport";
+import type { ApiRequest } from "@/lingualeo/transport";
 
 async function main() {
   const args = process.argv.slice(2);
-  const live = args.length === 1 && args[0] === "--permitted-live";
+  const showSaveResponse =
+    args.length === 2 && args[1] === "--show-save-response";
+  const live =
+    args[0] === "--permitted-live" && (args.length === 1 || showSaveResponse);
+
   if ((args.length && !live) || !stdin.isTTY || !stdout.isTTY) {
     console.error(
-      "Use a local terminal: bun run api:probe [--permitted-live]. No other arguments are accepted."
+      "Use a local terminal: bun run api:probe [--permitted-live [--show-save-response]]."
     );
     process.exitCode = 1;
     return;
   }
+  if (showSaveResponse)
+    console.log(
+      "The save response may contain private data. Redact it before sharing."
+    );
   let muted = false;
   const terminal = new Writable({
     write(chunk, _encoding, done) {
@@ -34,17 +42,13 @@ async function main() {
   input.on("SIGINT", () => input.close());
   input.on("close", () => abort.abort());
   const send = createBunTransport();
-  const client = createLinguaLeoClient(async (request) => {
+  function sendLive(request: ApiRequest) {
     if (!live || abort.signal.aborted) throw new Error("Network disabled");
-    const operation = Object.entries(endpoints).find(
-      ([, url]) => url === request.url
-    )?.[0];
-    const start = performance.now();
-    const response = await send(request);
-    const elapsedMs = Math.round(performance.now() - start);
-    console.log(`${operation}: HTTP ${response.status} (${elapsedMs} ms)`);
-    return response;
-  });
+    return send(request);
+  }
+  const client = createLinguaLeoClient(
+    traceProbeTransport(sendLive, console.log, showSaveResponse)
+  );
 
   try {
     await runProbe(
