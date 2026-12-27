@@ -21,3 +21,6 @@ A successful save of a chosen translation to the configured word set. It records
 
 **Community Vote Count**:
 The number of LinguaLeo users who have chosen a translation. It measures popularity, not whether the translation fits the subtitle context.
+
+**Relative Community Popularity**:
+A translation’s **Community Vote Count** compared with the highest count in the same lookup. It does not indicate translation accuracy or support comparison across lookups.

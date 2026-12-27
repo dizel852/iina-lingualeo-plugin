@@ -20,6 +20,7 @@ import {
   type MainMessage,
   type OverlayMessage,
   parseOverlayMessage,
+  popularityDotCount,
   type SessionState
 } from "@/shared/bridge";
 
@@ -120,7 +121,8 @@ function buildLookupResult(
   lookupId: number,
   { expression, context, cueId, offsets }: Selection,
   result: LookupResult,
-  membership: VocabularyMembership
+  membership: VocabularyMembership,
+  voteCountsById: ReadonlyMap<string, number | undefined>
 ): ResultView {
   const candidates: ResultView["candidates"][number][] = [];
 
@@ -131,6 +133,25 @@ function buildLookupResult(
     if (typeof memberId !== "string") candidates.push(row);
     else if (id === memberId) candidates.push({ ...row, inVocabulary: true });
   }
+  const maxVotes = candidates.reduce(
+    (max, { id }) => Math.max(max, voteCountsById.get(id) ?? 0),
+    0
+  );
+
+  const denominator = BigInt(maxVotes || 1);
+
+  function addPopularity(row: LookupRow): LookupRow {
+    const votes = voteCountsById.get(row.id);
+
+    if (votes === undefined) return row;
+    // Round up exactly so large vote counts cannot round onto a lower threshold.
+    const scaledVotes = BigInt(votes) * BigInt(popularityDotCount);
+    const popularityDots = Number(
+      (scaledVotes + denominator - 1n) / denominator
+    );
+    return { ...row, popularityDots };
+  }
+
   return {
     type: "result",
     lookupId,
@@ -141,7 +162,7 @@ function buildLookupResult(
     ...(result.pronunciationUrl
       ? { pronunciationUrl: result.pronunciationUrl }
       : {}),
-    candidates
+    candidates: candidates.map(addPopularity)
   };
 }
 
@@ -379,15 +400,22 @@ export function createOverlayController({
         membership,
         pendingKeyAtLookup
       );
+    const voteCountsById = new Map(
+      result.candidates.map(({ id, communityVoteCount }) => [
+        id,
+        communityVoteCount
+      ])
+    );
     currentResult = {
-      view: buildLookupResult(lookupId, selection, result, membership),
+      view: buildLookupResult(
+        lookupId,
+        selection,
+        result,
+        membership,
+        voteCountsById
+      ),
       wordSetId: set,
-      voteCountsById: new Map(
-        result.candidates.map(({ id, communityVoteCount }) => [
-          id,
-          communityVoteCount
-        ])
-      )
+      voteCountsById
     };
     postResult();
   }

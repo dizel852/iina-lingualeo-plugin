@@ -358,6 +358,68 @@ test("disables vocabulary members with the saved style and preserves uncertain f
   );
 });
 
+test("renders and describes four popularity dots only on rows with vote data", () => {
+  const html = render({
+    ...result,
+    completedCandidateId: "custom",
+    candidates: [
+      {
+        id: "0",
+        text: "Popular",
+        usageExample: "An example.",
+        popularityDots: 3
+      },
+      { id: "1", text: "No votes", inVocabulary: true, popularityDots: 0 },
+      { id: "2", text: "No vote data" },
+      { id: "custom", text: "My translation", save: { state: "saved" } }
+    ]
+  });
+  const indicators = html.matchAll(
+    /class="translation-popularity" aria-hidden="true">((?:<span[^>]*><\/span>)*)<\/span>/g
+  );
+
+  expect(
+    Array.from(indicators, ([, dots]) => dots?.match(/<span/g)?.length)
+  ).toEqual([4, 4]);
+  expect(html.match(/data-active="true"/g)).toHaveLength(3);
+  expect(html).toMatch(
+    /aria-describedby="([^" ]+) ([^" ]+)"[^>]*>.*?id="\1">An example\.<\/span>.*?id="\2"[^>]*>Relative community popularity: 3 of 4 for this lookup/
+  );
+  expect(html).toContain(
+    "Relative community popularity: 0 of 4 for this lookup"
+  );
+  expect(render({ ...result, candidates: [] })).not.toContain(
+    "translation-popularity"
+  );
+});
+
+test("lookup bridge rejects out-of-range popularity and popularity on a custom row", () => {
+  const row = { id: "0", text: "Как дела?" };
+  const message = {
+    type: "lookup",
+    state: { ...result, candidates: [{ ...row, popularityDots: 0 }] }
+  } as const;
+  expect(decodeMainMessage(encodeMainMessage(message))).toEqual(message);
+
+  for (const invalidRow of [
+    ...[-1, 5, 2.5, "2", null].map((popularityDots) => ({
+      ...row,
+      popularityDots
+    })),
+    { ...row, id: "custom", popularityDots: 4 }
+  ]) {
+    const invalid = {
+      ...message,
+      state: { ...message.state, candidates: [invalidRow] }
+    };
+    expect(
+      decodeMainMessage({
+        encoded: encodeURIComponent(JSON.stringify(invalid))
+      })
+    ).toBeUndefined();
+  }
+});
+
 test("lookup bridge validates optional usage examples as strings", () => {
   const message = {
     type: "lookup",

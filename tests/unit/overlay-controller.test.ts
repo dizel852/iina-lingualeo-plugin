@@ -820,7 +820,12 @@ test("lookup puts vocabulary members first, then ranks by community vote count w
         { tr: "top member", votes: 5, ut: 1 },
         { tr: "equally popular", votes: 1000, ut: null },
         { tr: "fractional", votes: 2.5 },
-        { tr: "not a count", votes: true }
+        { tr: "not a count", votes: true },
+        { tr: "zero", votes: 0 },
+        { tr: "quarter", votes: 250 },
+        { tr: "half", votes: 500 },
+        { tr: "three quarters", votes: 750 },
+        { tr: "above three quarters", votes: 751 }
       ]
     })
   );
@@ -831,15 +836,57 @@ test("lookup puts vocabulary members first, then ranks by community vote count w
 
   if (result?.type !== "result") throw Error("missing lookup result");
   expect(result.candidates).toEqual([
-    { id: "6", text: "top member", inVocabulary: true },
-    { id: "3", text: "member", inVocabulary: true },
-    { id: "1", text: "popular" },
-    { id: "7", text: "equally popular" },
+    { id: "6", text: "top member", inVocabulary: true, popularityDots: 1 },
+    { id: "3", text: "member", inVocabulary: true, popularityDots: 1 },
+    { id: "1", text: "popular", popularityDots: 4 },
+    { id: "7", text: "equally popular", popularityDots: 4 },
+    { id: "14", text: "above three quarters", popularityDots: 4 },
+    { id: "13", text: "three quarters", popularityDots: 3 },
+    { id: "12", text: "half", popularityDots: 2 },
+    { id: "11", text: "quarter", popularityDots: 1 },
     { id: "0", text: "negative" },
     { id: "5", text: "missing" },
     { id: "8", text: "fractional" },
-    { id: "9", text: "not a count" }
+    { id: "9", text: "not a count" },
+    { id: "10", text: "zero", popularityDots: 0 }
   ]);
+});
+
+test("rounds a safe-integer vote count just above 75% up to four dots", async () => {
+  const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
+  lookup.mockResolvedValueOnce({
+    candidates: [
+      { id: "0", text: "highest", communityVoteCount: 9007199254740989 },
+      { id: "1", text: "just above", communityVoteCount: 6755399441055742 },
+      { id: "2", text: "just below", communityVoteCount: 6755399441055741 }
+    ]
+  });
+
+  await controller.receive(select(cue, 0, 5));
+
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [
+      { popularityDots: 4 },
+      { popularityDots: 4 },
+      { popularityDots: 3 }
+    ]
+  });
+});
+
+test("publishes inactive popularity for every valid zero when no translation has votes", async () => {
+  const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
+  lookup.mockResolvedValueOnce({
+    candidates: [
+      { id: "0", text: "first", communityVoteCount: 0 },
+      { id: "1", text: "second", communityVoteCount: 0 }
+    ]
+  });
+
+  await controller.receive(select(cue, 0, 5));
+
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [{ popularityDots: 0 }, { popularityDots: 0 }]
+  });
 });
 
 test("saves the usage example from the chosen row when translations have the same text", async () => {
@@ -919,8 +966,8 @@ test("reopening a lookup keeps the first saved duplicate without boosting it in 
 
   if (reopened?.type !== "result") throw Error("missing reopened lookup");
   expect(reopened.candidates).toEqual([
-    { id: "4", text: "another" },
-    { id: "2", text: "fixture", save: { state: "saved" } }
+    { id: "4", text: "another", popularityDots: 2 },
+    { id: "2", text: "fixture", popularityDots: 1, save: { state: "saved" } }
   ]);
 });
 
