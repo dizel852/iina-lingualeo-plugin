@@ -14,7 +14,7 @@ An unrelated captured training call sent cookies named `remember` (matching the 
 
 - Permitted third-party use and the provider-supported authentication path. No public developer API or authorization flow was found in the initial search. The [published Russian user agreement](https://lingualeo.com/ru/blog/termsofuse/) does not establish permission for this integration; ask [LinguaLeo support](https://support.lingualeo.com/) for the applicable terms and supported access. This is not a finding that API access is forbidden.
 - Anonymous lookup, individual field and cookie requirements, cookie scope and lifetime, and application-level expiry/rate-limit codes remain unverified. No refresh route is known.
-- Non-empty subtitle context persistence, non-empty `pic` handling, other target languages, and duplicate-write behavior are unverified. Neither `is_user` nor XP proves a save.
+- Whether LinguaLeo persists a non-empty `translation.ctx` and returns it on later lookups is unverified. Non-empty `pic` handling, other target languages, and duplicate-write behavior are also unverified. Neither `is_user` nor XP proves a save.
 
 ## Lookup pronunciation audio
 
@@ -54,4 +54,6 @@ See [integration notes](integration-notes.md) for native HTTP compatibility and 
 
 The owner confirmed that saving from stock IINA added the selected translation directly to their LinguaLeo vocabulary. The report did not include an HTTP status or sanitized request/response capture; checked-in fixtures remain synthetic.
 
-The IINA client sends only the exact selected expression, the chosen suggestion or explicitly confirmed custom text, and the account owner’s configured destination, with empty `ctx` and `pic` as in the successful Bun probe. Saving is disabled without a configured destination ID. Automated tests use mocked save outcomes; manual verification is read-only unless a real write is separately approved. A confirmed result is not a membership probe, and an uncertain response must be checked in the official vocabulary before any retry.
+The IINA client saves the exact selected expression and the chosen translation to the configured word set. If the chosen suggestion has a usage example, the client sends it as `translation.ctx`. For custom translations or suggestions without an example, `ctx` is empty; the client never substitutes the subtitle text. `pic` remains empty.
+
+Saving is disabled without a configured destination ID. Automated tests use mocked save outcomes; manual verification is read-only unless a real write is separately approved. A confirmed result is not a membership probe, and an uncertain response must be checked in the official vocabulary before any retry.

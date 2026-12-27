@@ -1,6 +1,16 @@
 import { expect, test } from "vitest";
 
-import { parseLookup } from "@/lingualeo/contracts";
+import { parseLookup, savePayload } from "@/lingualeo/contracts";
+
+test("saves an empty ctx when the entry has no usage example", () => {
+  const payload = savePayload({
+    expression: "Hello",
+    translation: "Привет",
+    wordSetId: 42
+  });
+
+  expect(payload.data[0]?.valueList.translation.ctx).toBe("");
+});
 
 test.each([
   ["https://audiocdn.lingualeo.com/v2/2/anVuZ2xla639bc0c.mp3", true],

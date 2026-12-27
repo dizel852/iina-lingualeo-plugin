@@ -889,7 +889,7 @@ test("publishes inactive popularity for every valid zero when no translation has
   });
 });
 
-test("keeps usage examples on their own lookup rows without sending them on save", async () => {
+test("saves the usage example from the chosen row when translations have the same text", async () => {
   const { controller, send, cue, lookup, add, wordSetId } =
     await setupSignedInCue("Hello there!");
   wordSetId.mockReturnValue(42);
@@ -921,6 +921,7 @@ test("keeps usage examples on their own lookup rows without sending them on save
   expect(add).toHaveBeenCalledExactlyOnceWith({
     expression: "Hello",
     translation: "first",
+    context: "He replied, ‘hello.’",
     wordSetId: 42
   });
   expect(lookupUpdates(send).at(-1)).toMatchObject({
