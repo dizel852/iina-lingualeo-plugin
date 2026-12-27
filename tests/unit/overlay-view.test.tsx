@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 
 import { expect, test, vi } from "vitest";
 
+import { parseLookup } from "@/lingualeo/contracts";
 import { App } from "@/overlay/App";
 import {
   decodeMainMessage,
@@ -118,6 +119,31 @@ test("places the speaker after phonetics or after a phrase without transcription
   expect(withoutTranscription).not.toContain(lookup.pronunciationUrl);
   expect(render({ ...result, candidates: [] })).not.toContain(
     "Play pronunciation"
+  );
+});
+
+test("shows pronunciation for a CDN filename with equals signs", () => {
+  const { pronunciationUrl, transcription } = parseLookup({
+    status: "ok",
+    transcription: "mɪs",
+    sound_url: "https://audiocdn.lingualeo.com/v2/2/bWlzcw==abb84e0d.mp3"
+  });
+  const message = decodeMainMessage(
+    encodeMainMessage({
+      type: "lookup",
+      state: {
+        ...result,
+        expression: "miss",
+        candidates: [],
+        pronunciationUrl,
+        transcription
+      }
+    })
+  );
+
+  if (message?.type !== "lookup") throw new Error("Expected a lookup message");
+  expect(render(message.state)).toMatch(
+    /\[mɪs\]<button[^>]+aria-label="Play pronunciation"/
   );
 });
 
