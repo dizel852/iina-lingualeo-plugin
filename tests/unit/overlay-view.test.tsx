@@ -383,9 +383,11 @@ test("renders and describes four popularity dots only on rows with vote data", (
   ).toEqual([4, 4]);
   expect(html.match(/data-active="true"/g)).toHaveLength(3);
   expect(html).toMatch(
-    /aria-describedby="([^" ]+) ([^" ]+)"[^>]*>.*?id="\1">An example\.<\/span>.*?id="\2"[^>]*>Community popularity: 3 of 4/
+    /aria-describedby="([^" ]+) ([^" ]+)"[^>]*>.*?id="\1">An example\.<\/span>.*?id="\2"[^>]*>Relative community popularity: 3 of 4 for this lookup/
   );
-  expect(html).toContain("Community popularity: 0 of 4");
+  expect(html).toContain(
+    "Relative community popularity: 0 of 4 for this lookup"
+  );
   expect(render({ ...result, candidates: [] })).not.toContain(
     "translation-popularity"
   );

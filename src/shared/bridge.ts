@@ -5,6 +5,7 @@ export const overlayInput = "phase2-overlay";
 export const overlayOutput = "phase2-main";
 export const customTranslationId = "custom";
 export const maxCustomTranslationLength = 500;
+export const popularityDotCount = 4;
 
 export type SessionState = "signed-out" | "signing-in" | "signed-in";
 
@@ -231,7 +232,7 @@ function isLookup(value: unknown): value is LookupView {
             typeof row.popularityDots === "number" &&
             Number.isInteger(row.popularityDots) &&
             row.popularityDots >= 0 &&
-            row.popularityDots <= 4)) &&
+            row.popularityDots <= popularityDotCount)) &&
         (row.inVocabulary === undefined || row.inVocabulary === true) &&
         (row.save === undefined || isCandidateSave(row.save))
     )

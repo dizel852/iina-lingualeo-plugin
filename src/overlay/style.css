@@ -291,7 +291,8 @@ button:focus-visible {
 .translation-popularity {
   grid-column: 2;
   display: grid;
-  grid-template-columns: repeat(4, 5px);
+  grid-auto-flow: column;
+  grid-auto-columns: 5px;
   gap: 3px;
 }
 

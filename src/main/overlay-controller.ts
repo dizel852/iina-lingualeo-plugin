@@ -20,6 +20,7 @@ import {
   type MainMessage,
   type OverlayMessage,
   parseOverlayMessage,
+  popularityDotCount,
   type SessionState
 } from "@/shared/bridge";
 
@@ -137,12 +138,18 @@ function buildLookupResult(
     0
   );
 
+  const denominator = BigInt(maxVotes || 1);
+
   function addPopularity(row: LookupRow): LookupRow {
     const votes = voteCountsById.get(row.id);
 
     if (votes === undefined) return row;
-    const popularity = maxVotes > 0 ? votes / maxVotes : 0;
-    return { ...row, popularityDots: Math.ceil(popularity * 4) };
+    // Round up exactly so large vote counts cannot round onto a lower threshold.
+    const scaledVotes = BigInt(votes) * BigInt(popularityDotCount);
+    const popularityDots = Number(
+      (scaledVotes + denominator - 1n) / denominator
+    );
+    return { ...row, popularityDots };
   }
 
   return {

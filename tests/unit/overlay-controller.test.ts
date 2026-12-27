@@ -852,6 +852,27 @@ test("lookup puts vocabulary members first, then ranks by community vote count w
   ]);
 });
 
+test("rounds a safe-integer vote count just above 75% up to four dots", async () => {
+  const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
+  lookup.mockResolvedValueOnce({
+    candidates: [
+      { id: "0", text: "highest", communityVoteCount: 9007199254740989 },
+      { id: "1", text: "just above", communityVoteCount: 6755399441055742 },
+      { id: "2", text: "just below", communityVoteCount: 6755399441055741 }
+    ]
+  });
+
+  await controller.receive(select(cue, 0, 5));
+
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [
+      { popularityDots: 4 },
+      { popularityDots: 4 },
+      { popularityDots: 3 }
+    ]
+  });
+});
+
 test("publishes inactive popularity for every valid zero when no translation has votes", async () => {
   const { controller, send, cue, lookup } = await setupSignedInCue("Hello");
   lookup.mockResolvedValueOnce({

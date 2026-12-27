@@ -28,6 +28,7 @@ import {
   type LookupView,
   maxCustomTranslationLength,
   type OverlayMessage,
+  popularityDotCount,
   type SessionState
 } from "@/shared/bridge";
 
@@ -258,6 +259,11 @@ function highlightSourceExpression(example: string, expression: string) {
 
 type LookupResultView = Extract<LookupView, { type: "result" }>;
 
+const popularityDotPositions = Array.from(
+  { length: popularityDotCount },
+  (_, index) => index + 1
+);
+
 function TranslationPopularity({
   dots,
   descriptionId
@@ -268,11 +274,11 @@ function TranslationPopularity({
   return (
     <>
       <span id={descriptionId} hidden>
-        {`Community popularity: ${dots} of 4`}
+        {`Relative community popularity: ${dots} of ${popularityDotCount} for this lookup`}
       </span>
       <span className="translation-popularity" aria-hidden="true">
-        {[0, 1, 2, 3].map((index) => (
-          <span key={index} data-active={index < dots} />
+        {popularityDotPositions.map((position) => (
+          <span key={position} data-active={position <= dots} />
         ))}
       </span>
     </>
