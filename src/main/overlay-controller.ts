@@ -125,23 +125,39 @@ function buildLookupResult(
   voteCountsById: ReadonlyMap<string, number | undefined>
 ): ResultView {
   const candidates: ResultView["candidates"][number][] = [];
+  const popularityVotesById = new Map(voteCountsById);
 
-  for (const { id, text, usageExample } of result.candidates) {
+  for (const {
+    id,
+    text,
+    usageExample,
+    communityVoteCount
+  } of result.candidates) {
     const memberId = membership.get(text);
     const row = { id, text, ...(usageExample && { usageExample }) };
 
-    if (typeof memberId !== "string") candidates.push(row);
-    else if (id === memberId) candidates.push({ ...row, inVocabulary: true });
+    if (typeof memberId !== "string") {
+      candidates.push(row);
+      continue;
+    }
+    if (id === memberId) candidates.push({ ...row, inVocabulary: true });
+
+    // A saved copy can have a lower count than its community suggestion.
+    if (
+      communityVoteCount !== undefined &&
+      communityVoteCount > (popularityVotesById.get(memberId) ?? -1)
+    )
+      popularityVotesById.set(memberId, communityVoteCount);
   }
   const maxVotes = candidates.reduce(
-    (max, { id }) => Math.max(max, voteCountsById.get(id) ?? 0),
+    (max, { id }) => Math.max(max, popularityVotesById.get(id) ?? 0),
     0
   );
 
   const denominator = BigInt(maxVotes || 1);
 
   function addPopularity(row: LookupRow): LookupRow {
-    const votes = voteCountsById.get(row.id);
+    const votes = popularityVotesById.get(row.id);
 
     if (votes === undefined) return row;
     // Round up exactly so large vote counts cannot round onto a lower threshold.

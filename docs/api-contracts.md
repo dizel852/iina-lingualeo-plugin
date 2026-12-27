@@ -30,9 +30,9 @@ On each lookup, a translation already in the vocabulary gets the same green circ
 
 ### Popup ranking
 
-The popup puts positive vocabulary membership first, then sorts each group by `translate[].votes` from highest to lowest. The parser accepts non-negative safe integers; missing or invalid values count as zero for ranking. Ties keep response order. Ranking runs after duplicate handling and does not boost local confirmed saves. The vote format has not been verified against a live response.
+The popup puts positive vocabulary membership first, then sorts each group by `translate[].votes` from highest to lowest. The parser accepts non-negative safe integers; missing or invalid values count as zero for ranking. Ties keep response order. Ranking runs after duplicate handling and does not boost local confirmed saves. An account-owner lookup response showed integer `votes` on both the community suggestion and an exact-text vocabulary copy, with 2,296 votes on the suggestion and 1 on the copy.
 
-The four-dot indicator compares each retained API row’s Community Vote Count with the highest count after vocabulary-membership duplicate handling, before local save-state filtering or sorting. It rounds up to the next dot. Explicit zero votes show four inactive dots; missing or invalid counts and locally entered custom translations show no indicator. Saving a translation does not change the scale.
+When vocabulary membership collapses exact-text duplicates, the retained row uses the highest valid Community Vote Count among those duplicates for its indicator only. Ranking and the retained row’s other fields are unchanged. The four-dot indicator compares each retained translation’s count with the highest count before local save-state filtering or sorting and rounds up to the next dot. Explicit zero votes show four inactive dots; missing or invalid counts and locally entered custom translations show no indicator.
 
 ## Verified behavior — Phase 1 complete
 
