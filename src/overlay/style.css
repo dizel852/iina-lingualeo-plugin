@@ -283,6 +283,28 @@ button:focus-visible {
     box-shadow 150ms;
 }
 
+.translations .translation-row {
+  grid-template-columns: minmax(0, 1fr) 29px 2rem;
+  column-gap: 0.5rem;
+}
+
+.translation-popularity {
+  grid-column: 2;
+  display: grid;
+  grid-template-columns: repeat(4, 5px);
+  gap: 3px;
+}
+
+.translation-popularity > span {
+  block-size: 5px;
+  border-radius: 50%;
+  background-color: #484b50;
+}
+
+.translation-popularity > [data-active="true"] {
+  background-color: #b5b8bd;
+}
+
 .usage-example {
   display: block;
   margin-block-start: 0.15rem;
@@ -425,6 +447,10 @@ button:focus-visible {
   transition: color 150ms;
 }
 
+.translations .translation-icon {
+  grid-column: 3;
+}
+
 @media (hover: hover) {
   .translation-row:enabled:not(:hover, :focus-visible) .translation-icon {
     visibility: hidden;
@@ -436,7 +462,6 @@ button:focus-visible {
 }
 
 .translation-row[data-state="unknown"] .translation-icon {
-  align-self: start;
   color: #ffc48a;
 }
 

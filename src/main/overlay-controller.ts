@@ -120,7 +120,8 @@ function buildLookupResult(
   lookupId: number,
   { expression, context, cueId, offsets }: Selection,
   result: LookupResult,
-  membership: VocabularyMembership
+  membership: VocabularyMembership,
+  voteCountsById: ReadonlyMap<string, number | undefined>
 ): ResultView {
   const candidates: ResultView["candidates"][number][] = [];
 
@@ -131,6 +132,19 @@ function buildLookupResult(
     if (typeof memberId !== "string") candidates.push(row);
     else if (id === memberId) candidates.push({ ...row, inVocabulary: true });
   }
+  const maxVotes = candidates.reduce(
+    (max, { id }) => Math.max(max, voteCountsById.get(id) ?? 0),
+    0
+  );
+
+  function addPopularity(row: LookupRow): LookupRow {
+    const votes = voteCountsById.get(row.id);
+
+    if (votes === undefined) return row;
+    const popularity = maxVotes > 0 ? votes / maxVotes : 0;
+    return { ...row, popularityDots: Math.ceil(popularity * 4) };
+  }
+
   return {
     type: "result",
     lookupId,
@@ -141,7 +155,7 @@ function buildLookupResult(
     ...(result.pronunciationUrl
       ? { pronunciationUrl: result.pronunciationUrl }
       : {}),
-    candidates
+    candidates: candidates.map(addPopularity)
   };
 }
 
@@ -379,15 +393,22 @@ export function createOverlayController({
         membership,
         pendingKeyAtLookup
       );
+    const voteCountsById = new Map(
+      result.candidates.map(({ id, communityVoteCount }) => [
+        id,
+        communityVoteCount
+      ])
+    );
     currentResult = {
-      view: buildLookupResult(lookupId, selection, result, membership),
+      view: buildLookupResult(
+        lookupId,
+        selection,
+        result,
+        membership,
+        voteCountsById
+      ),
       wordSetId: set,
-      voteCountsById: new Map(
-        result.candidates.map(({ id, communityVoteCount }) => [
-          id,
-          communityVoteCount
-        ])
-      )
+      voteCountsById
     };
     postResult();
   }

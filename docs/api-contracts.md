@@ -32,6 +32,8 @@ On each lookup, a translation already in the vocabulary gets the same green circ
 
 The popup puts positive vocabulary membership first, then sorts each group by `translate[].votes` from highest to lowest. The parser accepts non-negative safe integers; missing or invalid values count as zero for ranking. Ties keep response order. Ranking runs after duplicate handling and does not boost local confirmed saves. The vote format has not been verified against a live response.
 
+The four-dot indicator compares each retained API row’s Community Vote Count with the highest count after vocabulary-membership duplicate handling, before local save-state filtering or sorting. It rounds up to the next dot. Explicit zero votes show four inactive dots; missing or invalid counts and locally entered custom translations show no indicator. Saving a translation does not change the scale.
+
 ## Verified behavior — Phase 1 complete
 
 The account owner reported running the local Bun probe: `/api/auth` returned HTTP 200, authenticated `gettranslates` returned valid translations, and one explicitly approved `SetWords` produced a successful operation. The new expression was then found in the official vocabulary. That write used empty strings for both `translation.ctx` and `translation.pic`; the service accepted them. This establishes that the tested session flow worked for the probe, not that every field is required or that the endpoints are a supported public API.

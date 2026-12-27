@@ -258,8 +258,29 @@ function highlightSourceExpression(example: string, expression: string) {
 
 type LookupResultView = Extract<LookupView, { type: "result" }>;
 
+function TranslationPopularity({
+  dots,
+  descriptionId
+}: {
+  dots: number;
+  descriptionId: string;
+}) {
+  return (
+    <>
+      <span id={descriptionId} hidden>
+        {`Community popularity: ${dots} of 4`}
+      </span>
+      <span className="translation-popularity" aria-hidden="true">
+        {[0, 1, 2, 3].map((index) => (
+          <span key={index} data-active={index < dots} />
+        ))}
+      </span>
+    </>
+  );
+}
+
 function TranslationRow({
-  candidate: { id, text, usageExample, inVocabulary, save },
+  candidate: { id, text, usageExample, popularityDots, inVocabulary, save },
   expression,
   saveDisabled,
   saveTranslation
@@ -270,6 +291,7 @@ function TranslationRow({
   saveTranslation(id: string): void;
 }) {
   const exampleId = useId();
+  const popularityId = useId();
   const status = save?.state;
   const appearance = inVocabulary && status !== "unknown" ? "saved" : status;
   const disabled = saveDisabled || !canSaveCandidate(save, inVocabulary);
@@ -279,6 +301,12 @@ function TranslationRow({
   const membership = inVocabulary ? "In vocabulary" : undefined;
   const example = usageExample?.trim() ? usageExample : undefined;
   const label = translationLabel(text, status, disabled, membership) ?? text;
+  const descriptions = [
+    example && exampleId,
+    popularityDots !== undefined && popularityId
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <li>
@@ -289,7 +317,7 @@ function TranslationRow({
         data-state={appearance}
         disabled={disabled}
         aria-label={label}
-        aria-describedby={example ? exampleId : undefined}
+        aria-describedby={descriptions || undefined}
         title={title}
         onClick={() => saveTranslation(id)}
       >
@@ -301,6 +329,12 @@ function TranslationRow({
             </span>
           ) : null}
         </span>
+        {popularityDots !== undefined && (
+          <TranslationPopularity
+            dots={popularityDots}
+            descriptionId={popularityId}
+          />
+        )}
         {showIcon && <TranslationIcon status={appearance} />}
       </button>
     </li>
