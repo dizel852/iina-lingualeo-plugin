@@ -813,9 +813,9 @@ test("lookup puts vocabulary members first, then ranks by community vote count w
       translate: [
         { tr: "negative", votes: -1 },
         { tr: "popular", votes: 1000 },
-        { tr: "member", votes: 2000, ut: null },
+        { tr: "member", votes: 100, ut: null },
         { tr: "member", votes: 1, ut: 1 },
-        { tr: "member", votes: 3000, ut: 1 },
+        { tr: "member", votes: 200, ut: 1 },
         { tr: "missing" },
         { tr: "top member", votes: 5, ut: 1 },
         { tr: "equally popular", votes: 1000, ut: null },
@@ -933,6 +933,59 @@ test("saves the usage example from the chosen row when translations have the sam
         save: { state: "saved" }
       },
       { id: "2" }
+    ]
+  });
+});
+
+test("a reopened vocabulary duplicate keeps the suggestion's community popularity", async () => {
+  const { controller, send, cue, lookup, wordSetId } = await setupSignedInCue(
+    "It's acting up again."
+  );
+  wordSetId.mockReturnValue(42);
+  const selection = select(cue, 5, 14);
+  const suggestion = {
+    tr: "барахлит, шалит, плохо работает",
+    ctx: "It's acting up again.",
+    twordId: "137156890",
+    votes: 2296,
+    ut: null
+  };
+  const other = { tr: "шалит, плохо работает", votes: 427, ut: null };
+  lookup.mockResolvedValueOnce(
+    parseLookup({ status: "ok", translate: [suggestion, other] })
+  );
+  await controller.receive(selection);
+  const initial = lookupUpdates(send).at(-1);
+
+  if (initial?.type !== "result") throw Error("missing initial lookup");
+  expect(initial.candidates[0]).toMatchObject({ popularityDots: 4 });
+  await controller.receive({
+    type: "save-translation",
+    lookupId: initial.lookupId,
+    candidateId: "0"
+  });
+  await controller.receive({ type: "close-lookup" });
+  lookup.mockResolvedValueOnce(
+    parseLookup({
+      status: "ok",
+      translate: [
+        suggestion,
+        other,
+        { ...suggestion, twordId: null, votes: 1, ut: 1 }
+      ]
+    })
+  );
+  await controller.receive(selection);
+
+  expect(lookupUpdates(send).at(-1)).toMatchObject({
+    candidates: [
+      {
+        id: "2",
+        inVocabulary: true,
+        usageExample: suggestion.ctx,
+        popularityDots: 4
+      },
+      { id: "1", popularityDots: 1 }
     ]
   });
 });
