@@ -635,6 +635,7 @@ export function createOverlayController({
     await submitSave(view, candidate, {
       expression: view.expression,
       translation: candidate.text,
+      ...(candidate.usageExample && { context: candidate.usageExample }),
       wordSetId: set
     });
   }
