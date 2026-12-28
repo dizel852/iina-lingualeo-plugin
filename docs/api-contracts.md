@@ -48,11 +48,11 @@ The owner supplied a result summary, not a sanitized matching request/response c
 
 ## Phase 2 — IINA transport
 
-See [integration notes](integration-notes.md) for native HTTP compatibility and the runtime test matrix, and the [security assessment](native-http-security.md) for the native redirect and cookie risks disclosed before sign-in submission. The plugin starts signed out; explicit form submission is the opt-in to live access. The account owner previously confirmed successful native authentication and real read-only translation lookup on stock IINA. No HTTP codes or sanitized captures were supplied for that run. No account write was performed during Phase 2.
+See the [Phase 2 verification history](verification-history.md#phase-2--complete) for earlier native HTTP and player evidence, and the [current verification checklist](integration-notes.md#manual-gate--stock-iina-upgrade-and-read-only-verification) for pending checks. The plugin starts signed out; explicit form submission is the opt-in to live access. See the [security assessment](native-http-security.md) for the native redirect and cookie risks disclosed before submission.
 
 ## Phase 4 — owner-confirmed IINA save
 
-The owner confirmed that saving from stock IINA added the selected translation directly to their LinguaLeo vocabulary. The report did not include an HTTP status or sanitized request/response capture; checked-in fixtures remain synthetic.
+See the [Phase 4 verification history](verification-history.md#phase-4--owner-confirmed-live-save) for the owner's reported save and its limits. Checked-in fixtures remain synthetic.
 
 The IINA client saves the exact selected expression and the chosen translation to the configured word set. If the chosen suggestion has a usage example, the client sends it as `translation.ctx`. For custom translations or suggestions without an example, `ctx` is empty; the client never substitutes the subtitle text. `pic` remains empty.
 
