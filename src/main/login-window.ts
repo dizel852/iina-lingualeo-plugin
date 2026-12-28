@@ -32,7 +32,11 @@ function handleLoginMessage(
   if (message.id !== id) return;
   if (message.type === "cancel") settle();
   else if (isOpen?.() !== false)
-    settle({ email: message.email, password: message.password });
+    settle({
+      email: message.email,
+      password: message.password,
+      remember: message.remember
+    });
 }
 
 export function createLoginPrompt(window: LoginWindow) {

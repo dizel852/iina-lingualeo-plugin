@@ -16,10 +16,11 @@ const bridge = (
 const form = document.querySelector<HTMLFormElement>("#login");
 const email = document.querySelector<HTMLInputElement>("#email");
 const password = document.querySelector<HTMLInputElement>("#password");
+const remember = document.querySelector<HTMLInputElement>("#remember");
 const submit = document.querySelector<HTMLButtonElement>("#submit");
 const cancel = document.querySelector<HTMLButtonElement>("#cancel");
 
-if (bridge && form && email && password && submit && cancel) {
+if (bridge && form && email && password && remember && submit && cancel) {
   let id: number | undefined;
 
   const handlePromptId = (value: { id?: unknown }) => {
@@ -31,7 +32,11 @@ if (bridge && form && email && password && submit && cancel) {
   const submitCredentials = (event: SubmitEvent) => {
     event.preventDefault();
     if (id === undefined || submit.disabled) return;
-    const credentials = { email: email.value, password: password.value };
+    const credentials = {
+      email: email.value,
+      password: password.value,
+      remember: remember.checked
+    };
     form.reset();
     submit.disabled = true;
     bridge.postMessage(loginInput, { type: "submit", id, ...credentials });

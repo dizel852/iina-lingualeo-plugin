@@ -106,6 +106,84 @@ test("observed URLs, methods and JSON; cookie experiment only on the two API rou
   ]);
 });
 
+test("only an opted-in session survives restart, and signing out stops other clients from using it", async () => {
+  let stored: string | undefined;
+  const store = {
+    read: () => stored,
+    write: (record: string) => {
+      stored = record;
+      return true;
+    },
+    clear: () => {
+      stored = undefined;
+      return true;
+    }
+  };
+  const send = vi.fn<Transport>().mockResolvedValueOnce(reply(fixtures.login));
+  const create = () =>
+    createLinguaLeoClient(send, () => 1_900_000_000_000, store);
+  await create().authenticate("email", "fixture-password");
+  expect(create().session()).toEqual({ state: "signed-out" });
+
+  send.mockResolvedValueOnce(reply(fixtures.login));
+  await create().authenticate("email", "fixture-password", true);
+  expect(stored).not.toContain("fixture-password");
+  send.mockClear();
+  const reopened = create();
+  expect(reopened.session()).toEqual({
+    state: "signed-in",
+    expiresAt: 2000000000
+  });
+  expect(send).not.toHaveBeenCalled();
+  send.mockResolvedValueOnce(reply(fixtures.lookup));
+  await reopened.lookup(entry.expression, pair);
+  expect(send.mock.lastCall?.[0].headers.Cookie).toBe(
+    "remember=synthetic-refresh-placeholder; userid=42"
+  );
+  create().signOut();
+  await expect(reopened.lookup(entry.expression, pair)).rejects.toMatchObject({
+    code: "sign-in-required"
+  });
+  expect(send).toHaveBeenCalledOnce();
+  expect(create().session()).toEqual({ state: "signed-out" });
+});
+
+test.each(["expired", "rejected", "malformed"])(
+  "a %s saved session cannot be restored again",
+  async (scenario) => {
+    let stored: string | undefined = JSON.stringify({
+      refreshToken:
+        scenario === "malformed" ? "bad; cookie" : "synthetic-refresh",
+      userId: 42,
+      expiresAt: 2000000000,
+      deadline: scenario === "expired" ? 1_899_999_999_999 : 2_000_000_000_000
+    });
+    const store = {
+      read: () => stored,
+      write: () => false,
+      clear: () => {
+        stored = undefined;
+        return true;
+      }
+    };
+    const send = vi.fn<Transport>().mockResolvedValue(reply({}, 401));
+    const create = () =>
+      createLinguaLeoClient(send, () => 1_900_000_000_000, store);
+    const client = create();
+
+    if (scenario === "rejected") {
+      await expect(client.lookup(entry.expression, pair)).rejects.toMatchObject(
+        { code: "sign-in-required" }
+      );
+      expect(send).toHaveBeenCalledOnce();
+    } else {
+      expect(send).not.toHaveBeenCalled();
+    }
+    expect(stored).toBeUndefined();
+    expect(create().session()).toEqual({ state: "signed-out" });
+  }
+);
+
 test("authenticated lookup preserves membership on each duplicate translation", async () => {
   const { client, send } = setup();
   await client.authenticate("email", "password");

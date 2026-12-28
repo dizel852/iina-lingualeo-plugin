@@ -48,7 +48,7 @@ The owner supplied a result summary, not a sanitized matching request/response c
 
 ## Phase 2 — IINA transport
 
-See the [Phase 2 verification history](verification-history.md#phase-2--complete) for earlier native HTTP and player evidence, and the [current verification checklist](integration-notes.md#manual-gate--stock-iina-upgrade-and-read-only-verification) for pending checks. The plugin starts signed out; explicit form submission is the opt-in to live access. See the [security assessment](native-http-security.md) for the native redirect and cookie risks disclosed before submission.
+See the [Phase 2 verification history](verification-history.md#phase-2--complete) for earlier native HTTP and player evidence, and the [current verification checklist](integration-notes.md#manual-gate--stock-iina-upgrade-and-read-only-verification) for pending checks. Fresh sign-in requires explicit form submission. An opted-in remembered session can be restored locally without network access. See the [security assessment](native-http-security.md) for the native redirect and cookie risks disclosed before submission.
 
 ## Phase 4 — owner-confirmed IINA save
 
