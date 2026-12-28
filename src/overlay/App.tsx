@@ -392,20 +392,26 @@ function TranslationList({
 
   function saveFeedback() {
     if (lookup.saveUnavailable)
-      return "To save translations, set a LinguaLeo word set ID in the plugin’s Settings → Advanced.";
-    if (busy) return "Saving translation…";
+      return {
+        message:
+          "To save translations, set a LinguaLeo word set ID in the plugin’s Settings → Advanced."
+      };
+    if (busy) return { message: "Saving translation…" };
     const completed = lookup.candidates.find(
       ({ id }) => id === lookup.completedCandidateId
     );
 
     if (completed?.save?.state === "saved")
-      return `Saved to LinguaLeo: ${completed.text}`;
+      return {
+        message: `Saved to LinguaLeo: ${completed.text}`,
+        visuallyHidden: true
+      };
     if (completed?.save?.state === "unknown")
-      return `${completed.text}: ${completed.save.message}`;
-    return customFeedback() ?? saveErrors();
+      return { message: `${completed.text}: ${completed.save.message}` };
+    return { message: customFeedback() ?? saveErrors() };
   }
 
-  const feedback = saveFeedback();
+  const { message: feedback, visuallyHidden } = saveFeedback();
   const saveDisabled =
     !signedIn ||
     !!lookup.saveUnavailable ||
@@ -467,7 +473,11 @@ function TranslationList({
           ) : null
         )}
       </ul>
-      <p id={feedbackId} className="save-feedback" role="status">
+      <p
+        id={feedbackId}
+        className={visuallyHidden ? "visually-hidden" : "save-feedback"}
+        role="status"
+      >
         {feedback}
       </p>
       <CustomTranslation

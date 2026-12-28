@@ -212,9 +212,21 @@ test("translation rows are the only save actions, with feedback and a popup-wide
     ]
   });
   expect(completed).toContain(
-    'role="status">Saved to LinguaLeo: Как поживаете?'
+    'class="visually-hidden" role="status">Saved to LinguaLeo: Как поживаете?'
   );
   expect(completed).not.toContain('role="status">Как дела?: Rejected earlier.');
+  expect(
+    render({
+      ...lookup,
+      candidates: [
+        {
+          id: "0",
+          text: "Как дела?",
+          save: { state: "rejected", message: "Save rejected." }
+        }
+      ]
+    })
+  ).toContain('class="save-feedback" role="status">Как дела?: Save rejected.');
   expect(render({ ...lookup, saving: true })).toContain(
     'role="status">Saving translation…'
   );
@@ -258,7 +270,9 @@ test("a confirmed custom translation replaces the add action with a saved row", 
   });
   expect(html).not.toContain("Add own translation");
   expect(html).toContain('data-state="saved" disabled=""');
-  expect(html).toContain('role="status">Saved to LinguaLeo: Как дела?');
+  expect(html).toContain(
+    'class="visually-hidden" role="status">Saved to LinguaLeo: Как дела?'
+  );
 });
 
 test("shows usage examples inside their rows and highlights whole source matches", () => {
@@ -349,10 +363,12 @@ test("disables vocabulary members with the saved style and preserves uncertain f
     'data-state="unknown" disabled="" aria-label="Как жизнь? — In vocabulary" title="Check your vocabulary."'
   );
   expect(render({ ...lookup, completedCandidateId: "2" })).toContain(
-    'role="status">Saved to LinguaLeo: Как поживаете?'
+    'class="visually-hidden" role="status">Saved to LinguaLeo: Как поживаете?'
   );
   const unknown = render({ ...lookup, completedCandidateId: "3" });
-  expect(unknown).toContain('role="status">Как жизнь?: Check your vocabulary.');
+  expect(unknown).toContain(
+    'class="save-feedback" role="status">Как жизнь?: Check your vocabulary.'
+  );
   expect(unknown).toContain(
     'data-state="saved" disabled="" aria-label="Как дела? — In vocabulary"'
   );
