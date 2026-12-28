@@ -1,9 +1,9 @@
 {
-  "name": "IINA LinguaLeo",
+  "name": "Lingualeo",
   "version": "0.0.3",
   "identifier": "local.iina.lingualeo",
   "author": { "name": "IINA LinguaLeo contributors" },
-  "description": "Interactive primary subtitles with LinguaLeo lookup and vocabulary saving.",
+  "description": "Translate words and full sentences from subtitles, and save your chosen translations to your LinguaLeo dictionary.",
   "entry": "main.js",
   "preferencesPage": "preferences.html",
   "preferenceDefaults": {

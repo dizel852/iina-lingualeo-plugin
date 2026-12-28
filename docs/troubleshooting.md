@@ -5,7 +5,7 @@
 ## Two copies of the primary subtitles
 
 - **Check:** If one copy is clickable and the other is IINA's native primary text, the overlay and native primary are both visible. This is normal with **Replace native primary text subtitles** off (the default). A separate native secondary line is not a duplicate the plugin can remove.
-- **Action:** In **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**, turn on **Replace native primary text subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Show LinguaLeo overlay** instead.
+- **Action:** In **IINA Settings → Plugins → ⓘ beside Lingualeo → Settings**, turn on **Replace native primary text subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Show LinguaLeo overlay** instead.
 - **Expected:** With replacement on, the native primary hides only after the overlay successfully renders the current cue. IINA keeps control of the secondary track; the plugin does not change it.
 
 ## The primary subtitles are hidden

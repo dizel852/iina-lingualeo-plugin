@@ -1,6 +1,6 @@
-# IINA LinguaLeo
+# Lingualeo
 
-IINA LinguaLeo is an unofficial macOS plugin for looking up Russian translations of English words and phrases in subtitles. This [MIT-licensed](LICENSE) preview is available from source only.
+Lingualeo is an unofficial IINA plugin for looking up Russian translations of English words, phrases, and full sentences in subtitles. This [MIT-licensed](LICENSE) preview is available from source only.
 
 You’ll need a video with an English primary text subtitle track. Bitmap subtitles aren’t interactive, and IINA still controls the secondary track.
 
@@ -21,7 +21,7 @@ bun run pack
 
 1. If you have a development-linked copy, [unlink it](#remove-the-development-link) before installing the archive.
 2. In **IINA Settings → Plugins → Install Local Package…**, select the generated `.iinaplgz` file in `dist/`.
-3. Review the video overlay, network, and on-screen message permissions, then click **Install**. Confirm the replacement if IINA asks to reinstall an existing copy. Verify that the switch beside **IINA LinguaLeo** in the Plugins list is on.
+3. Review the video overlay, network, and on-screen message permissions, then click **Install**. Confirm the replacement if IINA asks to reinstall an existing copy. Verify that the switch beside **Lingualeo** in the Plugins list is on.
 
 ## Look up your first translation
 
@@ -36,7 +36,7 @@ When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close 
 
 ## Optional: save a translation
 
-Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
+Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → ⓘ beside Lingualeo → Settings**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
 
 After setting the destination, start a fresh lookup. To save, click the suggested translation you want, or choose **Add own translation**, enter your translation, then click the green checkmark or press Enter to confirm. See the user guide for [save outcomes and what to do next](docs/user-guide.md#save-a-translation-optional).
 
