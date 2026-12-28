@@ -11,7 +11,8 @@ const on = (name: string, handler: (payload?: unknown) => void) => {
 const emit = (name: string, payload?: unknown) => handlers.get(name)?.(payload);
 const credentials = {
   email: "fixture@example.invalid",
-  password: "private-fixture-password"
+  password: "private-fixture-password",
+  remember: false
 };
 
 function mockLoginWindow() {
@@ -521,7 +522,7 @@ test("V hides the overlay-owned primary without flashing native subtitles and th
   expect(visible).toBe(false);
 });
 
-async function startAccountOverlay() {
+async function startAccountOverlay(storage?: { utils: object; file: object }) {
   vi.useFakeTimers();
   const overlayPost = vi.fn();
   const loginWindow = mockLoginWindow();
@@ -538,6 +539,7 @@ async function startAccountOverlay() {
       (item: { title: string; enabled: boolean; action: () => void }) => void
     >();
   vi.stubGlobal("iina", {
+    ...storage,
     overlay: {
       loadFile: vi.fn(),
       show: vi.fn(),
@@ -717,6 +719,107 @@ test(
   "the overlay stays offline until explicit sign-in submission, then supports read-only lookup",
   signInForReadOnlyLookup
 );
+
+test("an opted-in login survives restart but cannot be restored after sign-out even if Keychain cleanup fails", async () => {
+  let keychain = "";
+  let consent: string | undefined;
+  const storage = {
+    utils: {
+      keychainRead: () => keychain || false,
+      keychainWrite: vi.fn(
+        (_service: string, _account: string, value: string) => {
+          keychain = value;
+          return true;
+        }
+      )
+    },
+    file: {
+      exists: () => consent !== undefined,
+      read: () => consent,
+      write: (_path: string, value: string) => {
+        consent = value;
+      }
+    }
+  };
+  const first = await startAccountOverlay(storage);
+  first.post.mockResolvedValueOnce(nativeReply(fixtures.login));
+  emit("phase2-overlay", first.selection);
+  emit("phase2-overlay", first.signIn);
+  emit(loginInput, {
+    type: "submit",
+    id: readyLoginWindow(first.loginWindow),
+    ...credentials,
+    remember: true
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(first.messages()).toContainEqual({
+    type: "session",
+    state: "signed-in"
+  });
+  emit("iina.window-will-close");
+  vi.resetModules();
+
+  const reopened = await startAccountOverlay(storage);
+  expect(reopened.messages()).toContainEqual({
+    type: "session",
+    state: "signed-in"
+  });
+  expect(reopened.post).not.toHaveBeenCalled();
+  expect(consent).not.toContain("synthetic-refresh");
+  storage.utils.keychainWrite.mockReturnValue(false);
+  reopened.accountItem.action();
+  expect(keychain).toContain("synthetic-refresh");
+  emit("iina.window-will-close");
+  vi.resetModules();
+
+  const signedOut = await startAccountOverlay(storage);
+  emit("phase2-overlay", signedOut.selection);
+  expect(signedOut.messages().at(-1)).toMatchObject({
+    type: "lookup",
+    state: { type: "sign-in-required" }
+  });
+  expect(signedOut.post).not.toHaveBeenCalled();
+});
+
+test("failed Keychain writes leave the current window signed in without saving the session", async () => {
+  let consent: string | undefined;
+  const storage = {
+    utils: { keychainRead: () => false, keychainWrite: () => false },
+    file: {
+      exists: () => consent !== undefined,
+      read: () => consent,
+      write: (_path: string, value: string) => {
+        consent = value;
+      }
+    }
+  };
+  const window = await startAccountOverlay(storage);
+  window.post.mockResolvedValueOnce(nativeReply(fixtures.login));
+  emit("phase2-overlay", window.selection);
+  emit("phase2-overlay", window.signIn);
+  emit(loginInput, {
+    type: "submit",
+    id: readyLoginWindow(window.loginWindow),
+    ...credentials,
+    remember: true
+  });
+  await vi.advanceTimersByTimeAsync(0);
+  expect(window.messages()).toContainEqual({
+    type: "session",
+    state: "signed-in"
+  });
+  expect(window.osd).toHaveBeenCalledWith(
+    expect.stringContaining("this window only")
+  );
+  emit("iina.window-will-close");
+  vi.resetModules();
+  const reopened = await startAccountOverlay(storage);
+  expect(reopened.messages()).toContainEqual({
+    type: "session",
+    state: "signed-out"
+  });
+  expect(reopened.post).not.toHaveBeenCalled();
+});
 
 test.each(["cue changes", "popup is dismissed", "selection changes"])(
   "sign-in succeeds without starting a stale lookup if the %s",

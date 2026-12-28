@@ -46,4 +46,6 @@ Only the **primary text** track is interactive. The plugin does not select track
 
 Before submitting the sign-in form, choose **Cancel** or close the sign-in window to stop without sending credentials. While sign-in is pending, choose **Plugin → Cancel LinguaLeo sign-in** to discard the attempt, including any late reply. Closing the translation popup only dismisses the lookup; it doesn’t cancel sign-in.
 
-When finished, choose **Plugin → Sign out of LinguaLeo plugin** in the active player. This closes its popup and clears that player’s plugin session, not sessions in other players. An already dispatched request can still finish, and IINA may retain native cookies. Sign-out neither clears those cookies nor revokes the server session. See [sign-in and network limitations](native-http-security.md#evidence-and-residual-risks).
+Choose **Keep me signed in** in the sign-in form to remember your session on this Mac until it expires or you sign out. Without it, closing the player ends that window’s session.
+
+When finished, choose **Plugin → Sign out of LinguaLeo plugin** in the active player. This closes its popup and clears its session. If it was remembered, windows using that saved session also lose access. Other window-only sessions are unchanged. An already dispatched request can still finish, and IINA may retain native cookies. Sign-out neither clears those cookies nor revokes the server session. See [sign-in and network limitations](native-http-security.md#evidence-and-residual-risks).

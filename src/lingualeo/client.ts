@@ -3,6 +3,7 @@ import {
   lookupPayload,
   parseLogin,
   parseLookup,
+  parseSessionFields,
   savePayload,
   validateSave
 } from "./contracts";
@@ -33,18 +34,78 @@ function failedSave(error: unknown): SaveResult {
   }
 }
 
-export function createLinguaLeoClient(send: Transport, now = Date.now) {
-  let auth: { cookie: string; expiresAt: number; deadline: number } | undefined;
+export interface RememberedSessionStore {
+  read(): string | undefined;
+  write(value: string, previous: string | undefined): boolean;
+  clear(expected: string): boolean;
+}
+
+function authorize(
+  session: ReturnType<typeof parseLogin>,
+  deadline: number,
+  remembered?: string
+) {
+  const { refreshToken, userId, expiresAt } = session;
+  return {
+    cookie: `remember=${refreshToken}; userid=${userId}`,
+    expiresAt,
+    deadline,
+    remembered
+  };
+}
+
+export function createLinguaLeoClient(
+  send: Transport,
+  now = Date.now,
+  store?: RememberedSessionStore
+) {
+  let auth: ReturnType<typeof authorize> | undefined;
   let revision = 0;
   let saving = false;
 
-  function signOut() {
+  function release() {
     revision += 1;
     auth = undefined;
   }
 
+  function signOut() {
+    const remembered = auth?.remembered;
+    release();
+    return remembered ? store?.clear(remembered) !== false : true;
+  }
+
+  function restore() {
+    if (auth) return;
+    const remembered = store?.read();
+
+    if (!remembered) return;
+    try {
+      const record: unknown = JSON.parse(remembered);
+      const session = parseSessionFields(record);
+      const deadline =
+        record && typeof record === "object" && "deadline" in record
+          ? record.deadline
+          : undefined;
+
+      if (
+        session &&
+        typeof deadline === "number" &&
+        Number.isSafeInteger(deadline) &&
+        deadline > now() &&
+        deadline <= session.expiresAt * 1000
+      ) {
+        auth = authorize(session, deadline, remembered);
+        return;
+      }
+    } catch {
+      // Discard malformed stored data without reporting any of its contents.
+    }
+    store?.clear(remembered);
+  }
+
   function current() {
     if (auth && now() >= auth.deadline) signOut();
+    else if (auth?.remembered && store?.read() !== auth.remembered) release();
     return auth;
   }
 
@@ -101,15 +162,22 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
     }
   }
 
+  restore();
   return {
-    async authenticate(email: string, password: string): Promise<Session> {
+    async authenticate(
+      email: string,
+      password: string,
+      remember = false
+    ): Promise<Session> {
       signOut();
       const attempt = revision;
+      const previous = remember ? store?.read() : undefined;
       const { body, date } = await post(
         endpoints.login,
         loginPayload(email, password)
       );
-      const { userId, refreshToken, expiresAt } = parseLogin(body);
+      const session = parseLogin(body);
+      const { expiresAt } = session;
       const time = now();
       const serverTime = date ? Date.parse(date) : Number.NaN;
       const skew = Number.isFinite(serverTime)
@@ -119,11 +187,15 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
 
       if (revision !== attempt || deadline <= time)
         throw new ApiError("sign-in-required");
-      auth = {
-        cookie: `remember=${refreshToken}; userid=${userId}`,
-        expiresAt,
-        deadline
-      };
+      const record =
+        remember && store
+          ? JSON.stringify({ ...session, deadline })
+          : undefined;
+      auth = authorize(
+        session,
+        deadline,
+        record && store?.write(record, previous) ? record : undefined
+      );
       return { state: "signed-in", expiresAt };
     },
     session(): Session {
@@ -133,6 +205,8 @@ export function createLinguaLeoClient(send: Transport, now = Date.now) {
         : { state: "signed-out" };
     },
     signOut,
+    release,
+    restore,
     async lookup(
       expression: string,
       pair: LanguagePair,

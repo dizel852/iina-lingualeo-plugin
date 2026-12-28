@@ -28,11 +28,11 @@ bun run pack
 The default preferences are lookup-only. You don’t need a word set ID or the API probe.
 
 1. Play a video with an English primary text subtitle track and choose **Plugin → Enable subtitle lookup** in the player.
-2. Click a word in the interactive subtitles or drag across words to select a phrase. The plugin starts signed out. The popup says “Sign in before looking up a subtitle.”
-3. Choose **Sign in to translate** in the popup to open a separate form. Read its warning before submitting: IINA follows redirects and may retain native cookies after plugin sign-out. The plugin makes no LinguaLeo requests until you select **Sign in** to submit the form and send your credentials through IINA over HTTPS. Use your own account and only a sign-in flow LinguaLeo permits.
+2. Click a word in the interactive subtitles or drag across words to select a phrase. If you’re signed out, the popup says “Sign in before looking up a subtitle.”
+3. Choose **Sign in to translate** and read the warning: IINA follows redirects and may retain native cookies after plugin sign-out. Choose **Keep me signed in** to save the unexpired session in your Mac’s Keychain across IINA restarts. It’s off by default and never saves your password. Select **Sign in** to send your credentials through IINA over HTTPS. Use your own account and only a sign-in flow LinguaLeo permits.
 4. After sign-in, Russian translation suggestions appear in the popup if the original selection is still current. If the cue changed or you closed the popup, select a word or phrase again. You can read the suggestions and close the popup without saving anything.
 
-When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close the popup and clear the plugin session in the active player. IINA may still retain native cookies.
+When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close the popup and clear the session. If the session was remembered, this also prevents it from being used by other windows or after relaunch. IINA may still retain native cookies.
 
 ## Optional: save a translation
 

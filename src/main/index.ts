@@ -2,6 +2,7 @@ import { createIinaTransport } from "./iina-transport";
 import { createLinguaLeoSession } from "./lingualeo-session";
 import { createLoginPrompt } from "./login-window";
 import { createOverlayController } from "./overlay-controller";
+import { createRememberedSessionStore } from "./remembered-session";
 import { readPrimarySample } from "./subtitle-source";
 import { createLinguaLeoClient } from "@/lingualeo/client";
 import {
@@ -26,9 +27,24 @@ const transport = createIinaTransport(iina.http, {
   report: (operation, status) =>
     iina.console.log(`LinguaLeo ${operation}: HTTP ${status}`)
 });
-const client = createLinguaLeoClient(transport);
+function reportRememberFailure() {
+  core.osd(
+    "Signed in for this window only. Could not remember your LinguaLeo session."
+  );
+}
+
+const store = createRememberedSessionStore(
+  iina.utils,
+  iina.file,
+  reportRememberFailure
+);
+const client = createLinguaLeoClient(transport, Date.now, store);
 const loginPrompt = createLoginPrompt(iina.standaloneWindow);
-const session = createLinguaLeoSession(client, loginPrompt);
+const session = createLinguaLeoSession(
+  client,
+  loginPrompt,
+  store ? undefined : reportRememberFailure
+);
 
 let enabled = false;
 let windowOpen = false;
@@ -124,6 +140,7 @@ function updateAccountMenu(state: SessionState) {
 }
 
 function refreshAccountMenu() {
+  if (windowOpen && !enabled) session.restore();
   updateAccountMenu(controller.sessionState());
 }
 
@@ -135,8 +152,10 @@ function endAccountSession() {
   if (!accountItem.enabled) return;
   const signingIn = controller.sessionState() === "signing-in";
 
-  controller.signOut();
-  if (!signingIn) core.osd("Signed out of LinguaLeo plugin");
+  const cleared = controller.signOut();
+  if (cleared === false)
+    core.osd("Signed out here. Could not forget the saved session.");
+  else if (!signingIn) core.osd("Signed out of LinguaLeo plugin");
 }
 
 function handleOverlayMessage(payload: unknown) {

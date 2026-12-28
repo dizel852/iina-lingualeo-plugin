@@ -88,25 +88,36 @@ function requireOk(body: unknown) {
   return data;
 }
 
-export function parseLogin(body: unknown) {
-  const { accessToken, refreshToken, userId, expiredAt } = requireOk(body);
-  // RFC 6265 cookie-octet; never interpolate delimiters or control characters.
-  const cookieOctets = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+// RFC 6265 cookie-octet; never interpolate delimiters or control characters.
+const cookieOctets = /^[\x21\x23-\x2B\x2D-\x3A\x3C-\x5B\x5D-\x7E]+$/;
+
+export function parseSessionFields(value: unknown) {
+  const { refreshToken, userId, expiresAt } = object(value) ?? {};
 
   if (
-    !text(accessToken) ||
     typeof refreshToken !== "string" ||
     !cookieOctets.test(refreshToken) ||
     typeof userId !== "number" ||
     !Number.isSafeInteger(userId) ||
     userId < 1 ||
-    typeof expiredAt !== "number" ||
-    !Number.isSafeInteger(expiredAt) ||
-    expiredAt < 1
-  ) {
-    throw new ApiError("invalid-response");
-  }
-  return { refreshToken, userId, expiresAt: expiredAt };
+    typeof expiresAt !== "number" ||
+    !Number.isSafeInteger(expiresAt) ||
+    expiresAt < 1
+  )
+    return undefined;
+  return { refreshToken, userId, expiresAt };
+}
+
+export function parseLogin(body: unknown) {
+  const { accessToken, refreshToken, userId, expiredAt } = requireOk(body);
+  const session = parseSessionFields({
+    refreshToken,
+    userId,
+    expiresAt: expiredAt
+  });
+
+  if (!text(accessToken) || !session) throw new ApiError("invalid-response");
+  return session;
 }
 
 export interface LookupResult {

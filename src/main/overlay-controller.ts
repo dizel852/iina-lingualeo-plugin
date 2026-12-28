@@ -34,7 +34,8 @@ export interface PrimarySample {
 interface LookupSession {
   session(): "signed-out" | "signed-in";
   signIn(): Promise<void>;
-  signOut(): void;
+  signOut(mode?: "release"): boolean | void;
+  restore?(): void;
   lookup(expression: string): Promise<LookupResult>;
   add(entry: VocabularyEntry): Promise<SaveResult>;
 }
@@ -288,13 +289,14 @@ export function createOverlayController({
     publishCue(previousCue, changedTrack, sample);
   }
 
-  function signOut() {
+  function signOut(mode?: "release") {
     authGeneration += 1;
     saveStates = new Map();
     signingIn = false;
-    client.signOut();
+    const cleared = client.signOut(mode);
     clearLookup();
     postSession();
+    return cleared;
   }
 
   function destination() {
@@ -709,11 +711,13 @@ export function createOverlayController({
     if (enabled === value) return;
     enabled = value;
     if (enabled) {
+      client.restore?.();
+      postSession();
       playback.resetVisibilityOverride();
       poll();
     } else {
       playback.setHovered(false);
-      signOut();
+      signOut("release");
       clearCue();
     }
   }
@@ -763,6 +767,7 @@ export function createOverlayController({
     signOut,
     overlayFailed,
     overlayLoaded() {
+      if (enabled) client.restore?.();
       readiness = "waiting";
       playback.setHovered(false);
       clearCue();
@@ -797,7 +802,7 @@ export function createOverlayController({
       if (isReady()) send({ type: "lookup", state: { type: "idle" } });
       readiness = "unloaded";
       active = false;
-      signOut();
+      signOut("release");
       clearCue();
     },
     async receive(value: unknown) {
