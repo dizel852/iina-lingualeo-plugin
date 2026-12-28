@@ -4,7 +4,7 @@
 
 ## Preferences
 
-Open **IINA Settings → Plugins → Lingualeo → Preferences**. Return to the player after changing settings.
+Open **IINA Settings → Plugins → ⓘ beside Lingualeo → Settings**. Return to the player after changing settings.
 
 | Preference | Default | Effect and when it applies |
 | --- | --- | --- |
@@ -39,8 +39,8 @@ Only the **primary text** track is interactive. The plugin does not select track
 | --- | --- |
 | **Pending** | Wait while **Saving translation…** is shown. Other choices are disabled; dismissing the popup won’t cancel the write. |
 | **Confirmed** | **Saved to LinguaLeo** and the checkmark mark the completed choice. The popup stays open but won’t accept another save. |
-| **Rejected** | Read the error and correct the cause, such as a wrong destination. You can explicitly try again or choose another translation if saving is still available. Start a fresh lookup if you changed the destination. |
-| **Uncertain** | **Save could not be confirmed** means it may already have happened. The popup blocks further saves. A fresh lookup in the same session won’t unlock that translation for the same expression and set. The plugin doesn’t retry automatically. Check the official LinguaLeo vocabulary before considering another attempt; don’t try to bypass the block. |
+| **Rejected** | Read the error and correct the cause, such as a wrong destination. If LinguaLeo denies access, stop until you can use a permitted flow. Once the cause is resolved, you can explicitly try again or choose another translation if saving is still available. Start a fresh lookup if you changed the destination. |
+| **Uncertain** | **Save could not be confirmed** means it may already have happened. The popup blocks further saves. A fresh lookup in the same session won’t unlock that translation for the same expression and set. The plugin doesn’t retry automatically. In LinguaLeo, check your vocabulary for the exact expression and translation in the intended set; don’t try to bypass the block. |
 
 ## Cancel sign-in or sign out
 

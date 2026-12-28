@@ -4,22 +4,24 @@
 
 ## Manual gate — stock IINA upgrade and read-only verification
 
-1. If native primary replacement was enabled, turn off **Plugin → Show LinguaLeo overlay** before upgrading. Upgrade in stock IINA, or rebuild the linked plugin and restart IINA.
-2. Review the permissions in the [current manifest](../Info.json): video overlay (`video-overlay`), network requests (`network-request`) for `lingualeo.com` and `api.lingualeo.com`, and on-screen messages (`show-osd`) for notices such as sign-out. The host list applies to initial native requests; see the [redirect and cookie limits](native-http-security.md).
-3. In the plugin’s **Preferences**, if **Destination word-set ID** (`wordSetId`) was configured, verify that it survives the upgrade, then set it to `0` temporarily for lookup-only checks. The account owner should enter credentials locally and use only permitted access. Do not perform a real save without separate approval for the expression, translation, and destination.
+1. If native primary replacement was enabled, turn off **Plugin → Show LinguaLeo overlay** before upgrading.
+2. Review the permissions in the [current manifest](../Info.json): video overlay (`video-overlay`), network requests (`network-request`) for `lingualeo.com` and `api.lingualeo.com`, and on-screen messages (`show-osd`) for notices such as sign-out. The host list applies to initial native requests; see the [redirect and cookie limits](native-http-security.md). Then [install the rebuilt local package](../README.md#install-from-source) in stock IINA, or rebuild the linked plugin and restart IINA.
+3. In [plugin settings](user-guide.md#preferences), if **Destination word-set ID** (`wordSetId`) was configured, verify that it survives the upgrade, then set it to `0` temporarily for lookup-only checks. The account owner should enter credentials locally and use only permitted access. Do not perform a real save without separate approval for the expression, translation, and destination.
 
 | Check | Expected |
 | --- | --- |
 | Start after upgrade; open the overlay and select a word before signing in | Starts signed out with no account button over the video. Selection offers **Sign in to translate** in the lookup popup without fetching translations. |
 | Open sign-in, review the warning, then cancel without submitting | The separate form warns before submission that IINA follows redirects and may retain cookies after plugin sign-out. Cancel leaves the plugin signed out. |
-| Submit the sign-in form with the original selection still open | Submission is the opt-in to live access. A real read-only lookup shows translations for the original selection; no save is available with destination ID `0`. Repeat after seeking or closing the popup: sign-in may succeed, but no stale lookup should start. |
+| Submit the sign-in form with the original selection still open | Submission is the opt-in to live access. A real read-only lookup shows translations for the original selection; no save is available with destination ID `0`. |
+| Sign out, select an expression, and open a new sign-in form. Then seek or close the lookup popup before you submit the form. | Sign-in can succeed, but no stale lookup starts. Select the expression again to start a fresh read-only lookup. |
 | Look up a word and a phrase, then activate the speaker if present | A supported recording plays only after activation, highlights the speaker during playback, and stops when it ends, is stopped, or the lookup closes or changes. No speaker appears without a supported recording. |
 | Use an authorized clip with native secondary subtitles and a multiline primary cue; enable **Replace native primary text subtitles** | One continuous subtitle background with natural spacing and wrapping. The native secondary track stays visible and player controls remain usable. Repeat on authorized TorrServer playback if available. |
 | Click, drag in either direction, Shift-click, and select a whole cue | Highlight covers the exact expression, including internal spaces and whole-cue punctuation; one lookup per selection. |
 | Check popup at center and edges, resize, and toggle fullscreen | Popup stays in the viewport and avoids both subtitle tracks where possible. Long text wraps and long lists scroll when available. Close is keyboard-accessible. |
 | Close or press Escape with overlay focus; advance the cue with pause off | Dismissal clears highlights and resumes only a plugin-owned pause. A new cue does not change the open lookup’s expression. |
-| Reselect rapidly, seek, switch track or file, end playback, try hidden or bitmap subtitles, and disable the overlay | No stale popup or unexpected resume; native visibility is preserved or restored where appropriate. Turn the overlay off before unloading with replacement enabled. |
-| Choose **Plugin → Sign out of LinguaLeo plugin**, then try another lookup | The popup closes and IINA shows **Signed out of LinguaLeo plugin**. The next selection offers sign-in again. With two players open, the other player's session is unchanged. Plugin sign-out is not evidence that native cookies were removed. |
+| While signed in, choose **Plugin → Sign out of LinguaLeo plugin**, then select another expression | The popup closes and IINA shows **Signed out of LinguaLeo plugin**. The next selection offers sign-in again. Plugin sign-out is not evidence that native cookies were removed. |
+| Open two players with interactive primary subtitles and sign in to both. Then sign out of one using the Plugin menu. | The player you signed out of offers sign-in on the next selection. The other player can still look up a translation without signing in again. |
+| In the still-signed-in player, reselect rapidly, seek, switch track or file, end playback, and try hidden or bitmap subtitles. Return to a visible text cue and disable the overlay last. | No stale popup or unexpected resume; native visibility is preserved or restored where appropriate. Turn the overlay off before unloading with replacement enabled. |
 
 After the checks, leave the destination at `0` for lookup only, or restore the prior ID if you intend to re-enable saving.
 
@@ -31,4 +33,4 @@ Save verification is separate from the manual gate. Use [mocked save responses](
 
 - Clicking a suggested row saves only that translation to the configured destination. Opening, typing in, or cancelling the custom row sends no save; the green checkmark or Enter in the editor saves its trimmed text to the same destination.
 - The popup stays open and blocks further saves while a write is pending and after a confirmed or uncertain outcome. A rejected save allows another explicit choice. An uncertain write must not retry automatically.
-- A fresh lookup allows a different translation if it is not already in the vocabulary. An explicit negative Vocabulary Membership result also allows a new choice of a previously confirmed translation, but never unlocks an uncertain write.
+- A fresh lookup allows a different translation if it is not already in the vocabulary. For the same expression, translation, and destination, an explicit negative Vocabulary Membership result clears a local Confirmed Save only if no matching row reports positive membership and no save for that entry was pending when the lookup started. A lookup never unlocks an uncertain write.
