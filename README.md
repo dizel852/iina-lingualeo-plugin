@@ -1,6 +1,6 @@
-# IINA LinguaLeo
+# Lingualeo
 
-IINA LinguaLeo is an unofficial macOS plugin for looking up Russian translations of English words and phrases in subtitles. This [MIT-licensed](LICENSE) preview is available from source only.
+Lingualeo is an unofficial IINA plugin for looking up Russian translations of English words, phrases, and full sentences in subtitles. This [MIT-licensed](LICENSE) preview is available from source only.
 
 You’ll need a video with an English primary text subtitle track. Bitmap subtitles aren’t interactive, and IINA still controls the secondary track.
 
@@ -34,7 +34,7 @@ When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close 
 
 ## Optional: save a translation
 
-Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → IINA LinguaLeo → Preferences**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
+Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → Lingualeo → Preferences**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
 
 After setting the destination, start a fresh lookup. To save, click the suggested translation you want, or choose **Add own translation**, enter your translation, then click the green checkmark or press Enter to confirm. The popup marks a confirmed save. If the outcome is uncertain, check your vocabulary directly in LinguaLeo; the plugin won’t retry automatically. See the user guide for [save outcomes and what to do next](docs/user-guide.md#save-a-translation-optional).
 

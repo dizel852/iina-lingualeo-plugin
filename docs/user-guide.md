@@ -1,10 +1,10 @@
-# IINA LinguaLeo user guide
+# Lingualeo user guide
 
 [Back to the README](../README.md) for installation and your first lookup. Leave the destination at `0` to look up translations without writing to your vocabulary. [Saving](#save-a-translation-optional) is a separate opt-in.
 
 ## Preferences
 
-Open **IINA Settings → Plugins → IINA LinguaLeo → Preferences**. Return to the player after changing settings.
+Open **IINA Settings → Plugins → Lingualeo → Preferences**. Return to the player after changing settings.
 
 | Preference | Default | Effect and when it applies |
 | --- | --- | --- |
