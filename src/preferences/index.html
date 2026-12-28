@@ -3,69 +3,314 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
     <title>LinguaLeo preferences</title>
     <style>
-      fieldset {
+      main {
+        --section-gap: 1.375rem;
+        --group-inset: 0.875rem;
+        --group-radius: 0.6875rem;
+        --detail-gap: 0.25rem;
+        --secondary-text: #53535a;
+        --group-background: rgb(0 0 0 / 5%);
+        --divider: rgb(0 0 0 / 11%);
+        --warning-text: #795019;
+        --control-border: #73737b;
+        --switch-accent: #0067d4;
+        --switch-width: 2.25rem;
+        --switch-height: 1.25rem;
+        --switch-inset: 0.125rem;
+        --switch-thumb: calc(var(--switch-height) - 2 * var(--switch-inset));
+        color: CanvasText;
+        font: 0.875rem / 1.4 system-ui, sans-serif;
+        overflow-wrap: anywhere;
+      }
+
+      @media (prefers-color-scheme: dark) {
+        main {
+          --secondary-text: #b6b6bd;
+          --group-background: rgb(255 255 255 / 7%);
+          --divider: rgb(255 255 255 / 15%);
+          --warning-text: #e2b372;
+          --switch-accent: #0a70d9;
+        }
+      }
+
+      main,
+      #lookup-options {
+        display: grid;
+        gap: var(--section-gap);
+        min-inline-size: 0;
+      }
+
+      #lookup-options {
         border: 0;
         margin: 0;
-        min-inline-size: 0;
         padding: 0;
       }
 
-      legend {
-        font-weight: 600;
-        margin-block-end: 4px;
-        padding: 0;
+      .section-title {
+        margin: 0 var(--group-inset) 0.375rem;
+        color: var(--secondary-text);
+        font-size: inherit;
+        font-weight: 500;
       }
 
-      label:has(input:disabled),
-      fieldset:disabled legend {
-        color: GrayText;
+      .group {
+        padding-inline: var(--group-inset);
+        border-radius: var(--group-radius);
+        background: var(--group-background);
       }
 
-      summary {
+      .setting-row {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: center;
+        gap: var(--group-inset);
+        padding-block: var(--group-inset);
+      }
+
+      .setting-row + .setting-row,
+      .advanced-content {
+        border-block-start: 1px solid var(--divider);
+      }
+
+      .setting-label {
+        font-weight: 500;
+      }
+
+      .setting-detail,
+      .settings-note,
+      .restoration-note {
+        margin: 0;
+        color: var(--secondary-text);
+        font-size: 0.75rem;
+      }
+
+      .setting-detail {
+        margin-block-start: var(--detail-gap);
+      }
+
+      .restoration-note {
+        display: flex;
+        align-items: baseline;
+        gap: 0.375rem;
+        color: var(--warning-text);
+        padding-block-end: var(--group-inset);
+      }
+
+      .restoration-note svg {
+        flex: none;
+        inline-size: 0.875rem;
+        block-size: 0.875rem;
+        align-self: flex-start;
+        margin-block-start: 0.0625rem;
+      }
+
+      /* Keep checkbox behavior for IINA's binding and older WebKit versions. */
+      .setting-switch {
+        appearance: none;
+        box-sizing: border-box;
+        display: grid;
+        place-items: center start;
+        inline-size: var(--switch-width);
+        block-size: var(--switch-height);
+        margin: 0;
+        padding: 0 var(--switch-inset);
+        border: 0;
+        border-radius: var(--switch-height);
+        background: var(--control-border);
+        color: white;
         cursor: pointer;
       }
 
-      #word-set-field {
-        margin-block-start: 8px;
+      .setting-switch::before {
+        content: "";
+        inline-size: var(--switch-thumb);
+        block-size: var(--switch-thumb);
+        border-radius: 50%;
+        background: currentColor;
+      }
+
+      .setting-switch:checked {
+        background: var(--switch-accent);
+        background: AccentColor;
+      }
+
+      .setting-switch:checked::before {
+        transform: translateX(calc(var(--switch-width) - var(--switch-height)));
+      }
+
+      .setting-switch:disabled {
+        opacity: 0.6;
+        cursor: default;
+      }
+
+      .setting-switch:focus-visible,
+      .advanced > summary:focus-visible,
+      #word-set-id:focus-visible {
+        outline: 2px solid CanvasText;
+        outline-offset: var(--switch-inset);
+      }
+
+      .advanced {
+        padding: 0;
+      }
+
+      .advanced > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--group-inset);
+        padding: var(--group-inset);
+        border-radius: inherit;
+        list-style: none;
+        cursor: pointer;
+        color: var(--secondary-text);
+        font-weight: 500;
+      }
+
+      .advanced > summary::-webkit-details-marker {
+        display: none;
+      }
+
+      .advanced > summary::after {
+        content: "";
+        flex: none;
+        inline-size: 0.4375rem;
+        block-size: 0.4375rem;
+        margin-inline-end: var(--switch-inset);
+        border: solid currentColor;
+        border-width: 0 1.5px 1.5px 0;
+        transform: rotate(-45deg);
+      }
+
+      .advanced[open] > summary::after {
+        transform: rotate(45deg);
+      }
+
+      .advanced-content {
+        container-type: inline-size;
+        margin-inline: var(--group-inset);
       }
 
       #word-set-id {
-        display: block;
-        margin-block-start: 4px;
-        max-inline-size: 100%;
+        box-sizing: border-box;
+        inline-size: 5.5rem;
+        min-inline-size: 0;
+        padding: var(--switch-inset) 0.375rem;
+        border: 1px solid var(--control-border);
+        border-radius: 0.375rem;
+        background: Field;
+        color: FieldText;
+        font: inherit;
+        text-align: end;
+      }
+
+      #word-set-id:disabled {
+        background: transparent;
+        color: var(--secondary-text);
+        -webkit-text-fill-color: currentColor;
+      }
+
+      @container (inline-size < 15rem) {
+        .advanced-content .setting-row {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 0.625rem;
+        }
+
+        #word-set-id {
+          justify-self: end;
+        }
+      }
+
+      #word-set-error:not(:empty) {
+        padding-block-end: var(--group-inset);
+        color: var(--warning-text);
+      }
+
+      .settings-note {
+        padding-inline: var(--group-inset);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        .setting-switch {
+          transition: background-color 150ms ease-out;
+        }
+
+        .setting-switch::before,
+        .advanced > summary::after {
+          transition: transform 150ms ease-out;
+        }
       }
     </style>
     <script defer src="./preferences/preferences.js"></script>
   </head>
   <body>
     <main>
-      <div class="pref-section">
-        <label><input id="lookup-enabled" name="enabled" type="checkbox" disabled> Enable subtitle lookup</label>
-        <p class="small pref-help">Changes take effect when you return to the player.</p>
-      </div>
+      <section class="group" aria-label="General">
+        <div class="setting-row">
+          <div>
+            <label class="setting-label" for="lookup-enabled">Enable subtitle lookup</label>
+            <p class="setting-detail" id="lookup-help">Look up words and phrases directly in subtitles.</p>
+          </div>
+          <input class="setting-switch" id="lookup-enabled" name="enabled" type="checkbox" role="switch" aria-describedby="lookup-help" disabled>
+        </div>
+      </section>
       <fieldset id="lookup-options" aria-label="Subtitle lookup options" disabled>
-        <fieldset class="pref-section">
-          <legend>Subtitles</legend>
-          <label><input name="replacePrimary" type="checkbox" data-pref-key="replacePrimary" aria-describedby="replace-primary-help"> Replace IINA’s primary subtitles</label>
-          <p id="replace-primary-help" class="small pref-help">Before disabling, uninstalling, or updating the plugin, turn off subtitle lookup from the player’s Plugin menu to restore IINA’s subtitles.</p>
-        </fieldset>
-        <fieldset class="pref-section">
-          <legend>Playback</legend>
-          <div><label><input name="pauseOnHover" type="checkbox" data-pref-key="pauseOnHover"> Pause while hovering over subtitles or the translation popup</label></div>
-          <div><label><input name="pauseOnLookup" type="checkbox" data-pref-key="pauseOnLookup"> Pause playback on lookup</label></div>
-        </fieldset>
-        <details>
+        <section aria-labelledby="subtitles-title">
+          <h2 class="section-title" id="subtitles-title">Subtitles</h2>
+          <div class="group">
+            <div class="setting-row">
+              <div>
+                <label class="setting-label" for="replace-primary">Replace primary subtitles</label>
+                <p class="setting-detail" id="replace-primary-help">Use interactive subtitles instead of IINA's primary subtitles.</p>
+              </div>
+              <input class="setting-switch" id="replace-primary" name="replacePrimary" type="checkbox" role="switch" data-pref-key="replacePrimary" aria-describedby="replace-primary-help restore-subtitles-note">
+            </div>
+            <p class="restoration-note" id="restore-subtitles-note">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
+                <circle cx="8" cy="8" r="7" />
+                <path d="M8 7v4.5M8 4.5v1" />
+              </svg>
+              <span>Before disabling, updating or uninstalling the plugin, turn off subtitle lookup from the player's Plugin menu to restore native subtitles.</span>
+            </p>
+          </div>
+        </section>
+        <section aria-labelledby="playback-title">
+          <h2 class="section-title" id="playback-title">Playback</h2>
+          <div class="group">
+            <div class="setting-row">
+              <div>
+                <label class="setting-label" for="pause-on-hover">Pause on hover</label>
+                <p class="setting-detail" id="pause-on-hover-help">When hovering over subtitles or the translation popup.</p>
+              </div>
+              <input class="setting-switch" id="pause-on-hover" name="pauseOnHover" type="checkbox" role="switch" data-pref-key="pauseOnHover" aria-describedby="pause-on-hover-help">
+            </div>
+            <div class="setting-row">
+              <div>
+                <label class="setting-label" for="pause-on-lookup">Pause on lookup</label>
+                <p class="setting-detail" id="pause-on-lookup-help">When opening the translation popup.</p>
+              </div>
+              <input class="setting-switch" id="pause-on-lookup" name="pauseOnLookup" type="checkbox" role="switch" data-pref-key="pauseOnLookup" aria-describedby="pause-on-lookup-help">
+            </div>
+          </div>
+        </section>
+        <details class="group advanced">
           <summary>Advanced</summary>
-          <div id="word-set-field">
-            <label for="word-set-id">LinguaLeo word set ID</label>
-            <input id="word-set-id" name="wordSetId" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="word-set-help word-set-error" disabled>
-            <p id="word-set-help" class="small pref-help">Enter a verified ID for one of your word sets. Use 0 for lookup only.</p>
-            <p id="word-set-error" class="small pref-help" aria-live="polite"></p>
+          <div class="advanced-content">
+            <div class="setting-row">
+              <div>
+                <label class="setting-label" for="word-set-id">LinguaLeo word set ID</label>
+                <p class="setting-detail" id="word-set-help">Enter a verified word set ID. Use 0 for lookup only.</p>
+              </div>
+              <input id="word-set-id" name="wordSetId" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="word-set-help word-set-error" disabled>
+            </div>
+            <p class="setting-detail" id="word-set-error" aria-live="polite"></p>
           </div>
         </details>
       </fieldset>
+      <p class="settings-note">Changes take effect when you return to the player.</p>
     </main>
   </body>
 </html>
