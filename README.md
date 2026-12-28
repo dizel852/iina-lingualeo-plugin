@@ -8,9 +8,11 @@ You’ll need a video with an English primary text subtitle track. Bitmap subtit
 
 Install Bun and place IINA at `/Applications/IINA.app`. Earlier builds were tested on Apple Silicon with IINA 1.5.2 (184); this isn’t a compatibility guarantee.
 
-From the repository root, install dependencies and build the plugin archive:
+Clone this repository, install dependencies, and build the plugin archive:
 
 ```sh
+git clone https://github.com/dizel852/iina-lingualeo-plugin.git
+cd iina-lingualeo-plugin
 bun install --frozen-lockfile
 bun run pack
 ```
@@ -18,8 +20,8 @@ bun run pack
 **Before disabling, uninstalling, or updating:** If you enabled **Replace native primary text subtitles**, turn off **Plugin → Show LinguaLeo overlay** first. Otherwise, IINA may leave the primary subtitles hidden. Replacement is off by default. See [how to restore native subtitles after unload](docs/troubleshooting.md#updating-disabling-unlinking-or-removing-with-replacement-on).
 
 1. If you have a development-linked copy, [unlink it](#remove-the-development-link) before installing the archive.
-2. In **IINA Settings → Plugins → Install from local package**, select the generated `.iinaplgz` file in `dist/`.
-3. Review the video overlay, network, and on-screen message permissions, then enable the plugin.
+2. In **IINA Settings → Plugins → Install Local Package…**, select the generated `.iinaplgz` file in `dist/`.
+3. Review the video overlay, network, and on-screen message permissions, then click **Install**. Confirm the replacement if IINA asks to reinstall an existing copy. Verify that the switch beside **IINA LinguaLeo** in the Plugins list is on.
 
 ## Look up your first translation
 
@@ -34,9 +36,9 @@ When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close 
 
 ## Optional: save a translation
 
-Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → IINA LinguaLeo → Preferences**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
+Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
 
-After setting the destination, start a fresh lookup. To save, click the suggested translation you want, or choose **Add own translation**, enter your translation, then click the green checkmark or press Enter to confirm. The popup marks a confirmed save. If the outcome is uncertain, check your vocabulary directly in LinguaLeo; the plugin won’t retry automatically. See the user guide for [save outcomes and what to do next](docs/user-guide.md#save-a-translation-optional).
+After setting the destination, start a fresh lookup. To save, click the suggested translation you want, or choose **Add own translation**, enter your translation, then click the green checkmark or press Enter to confirm. See the user guide for [save outcomes and what to do next](docs/user-guide.md#save-a-translation-optional).
 
 ## Develop locally
 

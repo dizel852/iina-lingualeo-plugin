@@ -5,7 +5,7 @@
 ## Two copies of the primary subtitles
 
 - **Check:** If one copy is clickable and the other is IINA's native primary text, the overlay and native primary are both visible. This is normal with **Replace native primary text subtitles** off (the default). A separate native secondary line is not a duplicate the plugin can remove.
-- **Action:** In **IINA Settings → Plugins → IINA LinguaLeo → Preferences**, turn on **Replace native primary text subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Show LinguaLeo overlay** instead.
+- **Action:** In **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**, turn on **Replace native primary text subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Show LinguaLeo overlay** instead.
 - **Expected:** With replacement on, the native primary hides only after the overlay successfully renders the current cue. IINA keeps control of the secondary track; the plugin does not change it.
 
 ## The primary subtitles are hidden
@@ -53,20 +53,18 @@
 ## Saving is unavailable or a translation already has a checkmark
 
 - **Check:** A **Destination word-set ID** of `0` (the default) is lookup-only. A green circled checkmark can mean **Vocabulary Membership**, not a **Confirmed Save**. Membership means the translation is already in your vocabulary, possibly in a different set.
-- **Action:** Keep `0` for lookup only. To opt in to saving, enter a verified ID for your own set in plugin Preferences, return to the player, and select the expression again. There is no set picker; don't guess the ID. If a translation is already in your vocabulary, check its set in LinguaLeo rather than trying to save that row again.
+- **Action:** Keep `0` for lookup only. To opt in to saving, enter a verified ID for your own set in [plugin settings](user-guide.md#preferences), return to the player, and select the expression again. There is no set picker; don't guess the ID. If a translation is already in your vocabulary, check its set in LinguaLeo rather than trying to save that row again.
 - **Expected:** Lookups work without sending saves at `0`. A fresh lookup with a valid destination can offer saving for eligible translations; a row already in your vocabulary stays blocked.
 
-## A save is pending, confirmed, rejected, or uncertain
+## A save was rejected or could not be confirmed
 
-| What you see | What to do | What to expect |
-| --- | --- | --- |
-| **Saving translation…** | Wait for the result without selecting a second translation. | The plugin blocks additional saves while the write is pending. Closing the popup doesn't cancel a write IINA already sent. |
-| **Saved to LinguaLeo** | Stop; no second click is needed. | The plugin confirmed that save to your configured set and locks further choices in that popup. This is a past outcome, not a check of current Vocabulary Membership. |
-| A rejection such as **LinguaLeo rejected the save** | Check the error and correct the cause, such as a wrong destination ID. If you change the ID, start a fresh lookup. If LinguaLeo denies access, stop until you can use a permitted flow. | A rejection isn't a Confirmed Save. After resolving the issue, you can make another explicit choice. |
-| **Save could not be confirmed** | Open your [official LinguaLeo vocabulary](https://lingualeo.com/) and look for the exact expression and translation in the intended set. Don't retry automatically or try to bypass the block by reopening the popup, changing settings, or signing out. | The write may have gone through. If you find the entry, there's nothing to resend. If you can't verify it, treat the outcome as uncertain, not rejected. The popup blocks further choices after uncertainty and the plugin does not retry it. |
+- **LinguaLeo rejected the save:** Fix the cause shown in the error. If you correct the destination ID, start a fresh lookup. If access was denied, stop until you can use a permitted flow.
+- **Save could not be confirmed:** Go to [LinguaLeo](https://lingualeo.com/) and open your vocabulary. Check for the exact expression and translation in the intended set. If you find the entry, there's nothing to resend. If you can't verify it, the save is still uncertain, not rejected; don't try to bypass the block.
+
+See the user guide for [all save outcomes](user-guide.md#save-a-translation-optional).
 
 ## Updating, disabling, unlinking, or removing with replacement on
 
 - **Check:** If **Replace native primary text subtitles** is on and the overlay has taken over, the plugin may have hidden the native primary. IINA may unload the plugin without giving it a chance to restore visibility.
-- **Action:** **Before unloading**, turn off **Plugin → Show LinguaLeo overlay** in the affected player windows. Wait for a subtitled line and verify that the native primary is visible if you want it shown. Then disable or uninstall the plugin in **IINA Settings → Plugins**, install the rebuilt local package to update, or rebuild and restart IINA for a development-linked copy. To remove a development link, run `/Applications/IINA.app/Contents/MacOS/iina-plugin unlink dist/iina-lingualeo` from the repository root and restart IINA.
+- **Action:** **Before unloading**, turn off **Plugin → Show LinguaLeo overlay** in the affected player windows. Wait for a subtitled line and verify that the native primary is visible if you want it shown. Then disable or uninstall the plugin in **IINA Settings → Plugins**, install the rebuilt local package to update, or rebuild and restart IINA for a development-linked copy. To remove a development link, follow the [unlink and restart instructions](../README.md#remove-the-development-link).
 - **Expected:** Turning off the overlay while the plugin still runs restores native visibility it changed; it does not reveal a track you had already hidden or change the secondary track. **If it was already force-unloaded**, use IINA's **Subtitles → Show Subtitles** for the primary and confirm an active cue on the selected primary track. You don't need to reinstall the plugin to restore native visibility.
