@@ -74,7 +74,7 @@ function saveFeedback(result: SaveResult): CandidateSave {
     state: "rejected",
     message:
       result.reason === "application"
-        ? "LinguaLeo rejected the save. Check the destination word-set ID."
+        ? "LinguaLeo rejected the save. Check your LinguaLeo word set ID."
         : failureMessage(
             new ApiError(result.reason),
             "Couldn’t save this translation. Try again."

@@ -17,7 +17,7 @@ bun install --frozen-lockfile
 bun run pack
 ```
 
-**Before disabling, uninstalling, or updating:** If you enabled **Replace native primary text subtitles**, turn off **Plugin → Show LinguaLeo overlay** first. Otherwise, IINA may leave the primary subtitles hidden. Replacement is off by default. See [how to restore native subtitles after unload](docs/troubleshooting.md#updating-disabling-unlinking-or-removing-with-replacement-on).
+**Before disabling, uninstalling, or updating:** If you turned on **Replace IINA’s primary subtitles**, turn off **Plugin → Enable subtitle lookup** first. Otherwise, IINA may leave the primary subtitles hidden. Replacement is off by default. See [how to restore native subtitles after unload](docs/troubleshooting.md#updating-disabling-unlinking-or-removing-with-replacement-on).
 
 1. If you have a development-linked copy, [unlink it](#remove-the-development-link) before installing the archive.
 2. In **IINA Settings → Plugins → Install Local Package…**, select the generated `.iinaplgz` file in `dist/`.
@@ -25,10 +25,10 @@ bun run pack
 
 ## Look up your first translation
 
-The default preferences are lookup-only. You don’t need a destination word-set ID or the API probe.
+The default preferences are lookup-only. You don’t need a word set ID or the API probe.
 
-1. Play a video with an English primary text subtitle track and choose **Plugin → Show LinguaLeo overlay** in the player.
-2. Click a word on the overlay or drag across words to select a phrase. The plugin starts signed out. The popup says “Sign in before looking up a subtitle.”
+1. Play a video with an English primary text subtitle track and choose **Plugin → Enable subtitle lookup** in the player.
+2. Click a word in the interactive subtitles or drag across words to select a phrase. The plugin starts signed out. The popup says “Sign in before looking up a subtitle.”
 3. Choose **Sign in to translate** in the popup to open a separate form. Read its warning before submitting: IINA follows redirects and may retain native cookies after plugin sign-out. The plugin makes no LinguaLeo requests until you select **Sign in** to submit the form and send your credentials through IINA over HTTPS. Use your own account and only a sign-in flow LinguaLeo permits.
 4. After sign-in, Russian translation suggestions appear in the popup if the original selection is still current. If the cue changed or you closed the popup, select a word or phrase again. You can read the suggestions and close the popup without saving anything.
 
@@ -36,7 +36,7 @@ When you’re done, choose **Plugin → Sign out of LinguaLeo plugin** to close 
 
 ## Optional: save a translation
 
-Saving requires a verified **Destination word-set ID** for one of your own LinguaLeo word sets. Set it in **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
+Saving requires a verified **LinguaLeo word set ID** for one of your own word sets. Set it in **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings → Advanced**. There’s no set picker; if you don’t have a verified ID, leave it at `0` for lookup only.
 
 After setting the destination, start a fresh lookup. To save, click the suggested translation you want, or choose **Add own translation**, enter your translation, then click the green checkmark or press Enter to confirm. See the user guide for [save outcomes and what to do next](docs/user-guide.md#save-a-translation-optional).
 

@@ -28,7 +28,8 @@ async function bundle(entry: string, name: string, output: string) {
 await bundle("src/main/index.ts", "main", outDir);
 await Promise.all([
   bundle("src/overlay/index.tsx", "overlay", `${outDir}/overlay`),
-  bundle("src/login/index.ts", "login", `${outDir}/login`)
+  bundle("src/login/index.ts", "login", `${outDir}/login`),
+  bundle("src/preferences/index.ts", "preferences", `${outDir}/preferences`)
 ]);
 await Promise.all([
   copyFile("Info.json", `${outDir}/Info.json`),

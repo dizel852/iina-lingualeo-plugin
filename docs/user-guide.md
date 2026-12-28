@@ -4,15 +4,15 @@
 
 ## Preferences
 
-Open **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. Return to the player after changing settings.
+Open **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. When subtitle lookup is off, the other settings keep their values but can’t be changed. Return to the player after changing settings.
 
 | Preference | Default | Effect and when it applies |
 | --- | --- | --- |
-| **Show the LinguaLeo overlay** | Off | Makes the primary text subtitles interactive. Applies when you return to the player; **Plugin → Show LinguaLeo overlay** toggles it immediately. |
-| **Replace native primary text subtitles** | Off | Off leaves the native primary alone. The plugin waits for the matching overlay subtitle to render before hiding the native primary. Turning replacement off restores visibility only if the plugin hid it. Applies when you return to the player. |
-| **Pause playback while hovering over the overlay** | Off | Pauses playing video while the pointer is over an overlay subtitle or the popup. Applies when you return to the player; turning it off releases the hover pause. |
+| **Enable subtitle lookup** | Off | Makes the primary text subtitles interactive. **Plugin → Enable subtitle lookup** in the player takes effect immediately. |
+| **Replace IINA’s primary subtitles** | Off | Off leaves IINA’s primary subtitles alone. The plugin waits for the matching interactive subtitle to appear before hiding IINA’s version. Turning replacement off restores visibility only if the plugin hid it. |
+| **Pause while hovering over subtitles or the translation popup** | Off | Pauses playback while the pointer is over interactive subtitles or the translation popup. Turning it off releases the hover pause. |
 | **Pause playback on lookup** | On | Pauses playing video when you select an expression, including when the popup asks you to sign in. Read on each selection; changing it does not release an existing lookup pause. |
-| **Destination word-set ID** | `0` | `0` is lookup only. A verified positive integer ID enables saving to that set. The result uses the destination configured when it appears; start a fresh lookup after changing the ID. |
+| **Advanced → LinguaLeo word set ID** | `0` | `0` is lookup only. A verified positive integer ID enables saving to that set. The result uses the destination configured when it appears; start a fresh lookup after changing the ID. |
 
 ## Select an expression and control playback
 
@@ -20,7 +20,7 @@ Open **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. R
 - Close the popup with its **×**, click outside it on the video, or press **Esc** while the overlay has keyboard focus. Clicking a subtitle word makes a new selection instead. When a Custom Translation editor is open, **Esc** cancels the draft first (before submission).
 - Closing the popup releases its lookup pause; moving off the overlay releases its hover pause. If both are holding playback, releasing just one does not resume it. The plugin resumes only a pause it started, not a video that was already paused. If you press Play yourself, the old plugin pause no longer controls playback.
 
-Only the **primary text** track is interactive. The plugin does not select tracks or change the native secondary subtitles. With replacement on and the overlay standing in for the primary, the default **V** shortcut hides it without flashing the native subtitle. Press **V** again to show subtitles and let the overlay take over again. If you rebound **V** to another action, the plugin leaves that binding alone. Turn off **Plugin → Show LinguaLeo overlay** before disabling, unloading, or updating the plugin with replacement enabled; otherwise IINA may leave the primary hidden.
+Only the **primary text** track is interactive. The plugin does not select tracks or change the native secondary subtitles. With replacement on and the overlay standing in for the primary, the default **V** shortcut hides it without flashing the native subtitle. Press **V** again to show subtitles and let the overlay take over again. If you rebound **V** to another action, the plugin leaves that binding alone. Turn off **Plugin → Enable subtitle lookup** before disabling, unloading, or updating the plugin with replacement enabled; otherwise IINA may leave the primary hidden.
 
 ## Read a lookup
 
@@ -31,7 +31,7 @@ Only the **primary text** track is interactive. The plugin does not select track
 
 ## Save a translation (optional)
 
-1. Leave **Destination word-set ID** at `0` unless you have a verified ID for one of your own sets. There’s no set picker and no verified procedure for finding an ID; don’t guess. After changing the ID, return to the player and select the word or phrase again. An old result isn’t retargeted: trying to save from it after an ID change dismisses it without writing.
+1. Leave **Advanced → LinguaLeo word set ID** at `0` unless you have a verified ID for one of your own sets. There’s no set picker and no verified procedure for finding an ID; don’t guess. After changing the ID, return to the player and select the word or phrase again. An old result isn’t retargeted: trying to save from it after an ID change dismisses it without writing.
 2. To save a suggestion, **click its row**. There’s no extra confirmation. To supply a **Custom Translation**, click **Add own translation** below the suggestions and type it. Opening, typing, or choosing **Cancel** (×) before submission does not write. Click the green checkmark or press **Enter** in the editor to submit. If the text matches a suggestion, the editor flags the duplicate without saving; use the existing row if it’s available. Suggestions with the same text can have different examples; if one is already in your vocabulary, the popup keeps just the membership row.
 3. The plugin sends the selected English expression and your chosen translation. Any optional save context comes from that suggestion’s **Usage Example**, not the surrounding subtitle. A custom translation or a suggestion with no example sends no example context. Custom translations aren’t kept in a separate local list for future lookups.
 

@@ -2,27 +2,70 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>LinguaLeo preferences</title>
+    <style>
+      fieldset {
+        border: 0;
+        margin: 0;
+        min-inline-size: 0;
+        padding: 0;
+      }
+
+      legend {
+        font-weight: 600;
+        margin-block-end: 4px;
+        padding: 0;
+      }
+
+      label:has(input:disabled),
+      fieldset:disabled legend {
+        color: GrayText;
+      }
+
+      summary {
+        cursor: pointer;
+      }
+
+      #word-set-field {
+        margin-block-start: 8px;
+      }
+
+      #word-set-id {
+        display: block;
+        margin-block-start: 4px;
+        max-inline-size: 100%;
+      }
+    </style>
+    <script defer src="./preferences/preferences.js"></script>
   </head>
   <body>
-    <div class="pref-section">
-      <label><input type="checkbox" data-type="bool" data-pref-key="enabled"> Show the LinguaLeo overlay</label>
-      <p class="small pref-help">The native secondary track is never changed. Return to the player to apply settings.</p>
-    </div>
-    <div class="pref-section">
-      <label><input type="checkbox" data-type="bool" data-pref-key="replacePrimary"> Replace native primary text subtitles</label>
-      <p class="small pref-help">Off leaves native subtitles visible. If enabled, turn off the overlay from the player’s Plugin menu before unloading or updating the plugin; IINA may not notify the overlay when unplugged.</p>
-    </div>
-    <div class="pref-section">
-      <label><input type="checkbox" data-type="bool" data-pref-key="pauseOnHover" aria-describedby="pause-on-hover-help"> Pause playback while hovering over the overlay</label>
-      <p class="small pref-help" id="pause-on-hover-help">Moving the pointer away resumes playback unless it was already paused or a lookup is keeping it paused.</p>
-    </div>
-    <div class="pref-section">
-      <label><input type="checkbox" data-type="bool" data-pref-key="pauseOnLookup"> Pause playback on lookup</label>
-    </div>
-    <div class="pref-section">
-      <label>Destination word-set ID <input type="number" min="0" step="1" data-type="int" data-pref-key="wordSetId"></label>
-      <p class="small pref-help">Enter a confirmed ID for your own word set to enable saving. Use 0 for lookup only. Click a translation in the popup to save the word or phrase to this set.</p>
-    </div>
+    <main>
+      <div class="pref-section">
+        <label><input id="lookup-enabled" name="enabled" type="checkbox" disabled> Enable subtitle lookup</label>
+        <p class="small pref-help">Changes take effect when you return to the player.</p>
+      </div>
+      <fieldset id="lookup-options" aria-label="Subtitle lookup options" disabled>
+        <fieldset class="pref-section">
+          <legend>Subtitles</legend>
+          <label><input name="replacePrimary" type="checkbox" data-pref-key="replacePrimary" aria-describedby="replace-primary-help"> Replace IINA’s primary subtitles</label>
+          <p id="replace-primary-help" class="small pref-help">Before disabling, uninstalling, or updating the plugin, turn off subtitle lookup from the player’s Plugin menu to restore IINA’s subtitles.</p>
+        </fieldset>
+        <fieldset class="pref-section">
+          <legend>Playback</legend>
+          <div><label><input name="pauseOnHover" type="checkbox" data-pref-key="pauseOnHover"> Pause while hovering over subtitles or the translation popup</label></div>
+          <div><label><input name="pauseOnLookup" type="checkbox" data-pref-key="pauseOnLookup"> Pause playback on lookup</label></div>
+        </fieldset>
+        <details>
+          <summary>Advanced</summary>
+          <div id="word-set-field">
+            <label for="word-set-id">LinguaLeo word set ID</label>
+            <input id="word-set-id" name="wordSetId" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" aria-describedby="word-set-help word-set-error" disabled>
+            <p id="word-set-help" class="small pref-help">Enter a verified ID for one of your word sets. Use 0 for lookup only.</p>
+            <p id="word-set-error" class="small pref-help" aria-live="polite"></p>
+          </div>
+        </details>
+      </fieldset>
+    </main>
   </body>
 </html>

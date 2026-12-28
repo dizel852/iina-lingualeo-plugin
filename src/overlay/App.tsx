@@ -392,7 +392,7 @@ function TranslationList({
 
   function saveFeedback() {
     if (lookup.saveUnavailable)
-      return "Set a destination word-set ID in plugin Preferences to save.";
+      return "To save translations, set a LinguaLeo word set ID in the plugin’s Settings → Advanced.";
     if (busy) return "Saving translation…";
     const completed = lookup.candidates.find(
       ({ id }) => id === lookup.completedCandidateId

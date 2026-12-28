@@ -197,7 +197,7 @@ test("translation rows are the only save actions, with feedback and a popup-wide
   expect(empty).toContain(
     'disabled=""><span class="translation-copy">Add own translation</span></button>'
   );
-  expect(empty).toContain("Set a destination word-set ID");
+  expect(empty).toContain("Settings → Advanced");
   const completed = render({
     ...lookup,
     completedCandidateId: "1",

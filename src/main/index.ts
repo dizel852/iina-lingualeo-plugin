@@ -202,7 +202,7 @@ const controller = createOverlayController({
 });
 
 const toggle = menu.item(
-  "Show LinguaLeo overlay",
+  "Enable subtitle lookup",
   withOverlayFallback(toggleOverlay)
 );
 const accountItem = menu.item(
