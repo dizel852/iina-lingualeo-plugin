@@ -9,9 +9,9 @@ Open **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**. W
 | Preference | Default | Effect and when it applies |
 | --- | --- | --- |
 | **Enable subtitle lookup** | Off | Makes the primary text subtitles interactive. **Plugin → Enable subtitle lookup** in the player takes effect immediately. |
-| **Replace IINA’s primary subtitles** | Off | Off leaves IINA’s primary subtitles alone. The plugin waits for the matching interactive subtitle to appear before hiding IINA’s version. Turning replacement off restores visibility only if the plugin hid it. |
-| **Pause while hovering over subtitles or the translation popup** | Off | Pauses playback while the pointer is over interactive subtitles or the translation popup. Turning it off releases the hover pause. |
-| **Pause playback on lookup** | On | Pauses playing video when you select an expression, including when the popup asks you to sign in. Read on each selection; changing it does not release an existing lookup pause. |
+| **Replace primary subtitles** | Off | Off leaves IINA’s primary subtitles alone. The plugin waits for the matching interactive subtitle to appear before hiding IINA’s version. Turning replacement off restores visibility only if the plugin hid it. |
+| **Pause on hover** | Off | Pauses playback while the pointer is over interactive subtitles or the translation popup. Turning it off releases the hover pause. |
+| **Pause on lookup** | On | Pauses playing video when you select an expression, including when the popup asks you to sign in. Read on each selection; changing it does not release an existing lookup pause. |
 | **Advanced → LinguaLeo word set ID** | `0` | `0` is lookup only. A verified positive integer ID enables saving to that set. The result uses the destination configured when it appears; start a fresh lookup after changing the ID. |
 
 ## Select an expression and control playback

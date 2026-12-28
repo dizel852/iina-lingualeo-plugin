@@ -4,8 +4,8 @@
 
 ## Two copies of the primary subtitles
 
-- **Check:** If one copy is clickable and the other is IINA's native primary text, the overlay and native primary are both visible. This is normal with **Replace IINA’s primary subtitles** off (the default). A separate native secondary line is not a duplicate the plugin can remove.
-- **Action:** In **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**, turn on **Replace IINA’s primary subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Enable subtitle lookup** instead.
+- **Check:** If one copy is clickable and the other is IINA's native primary text, the overlay and native primary are both visible. This is normal with **Replace primary subtitles** off (the default). A separate native secondary line is not a duplicate the plugin can remove.
+- **Action:** In **IINA Settings → Plugins → ⓘ beside IINA LinguaLeo → Settings**, turn on **Replace primary subtitles**, then return to the player. To watch with native subtitles only, turn off **Plugin → Enable subtitle lookup** instead.
 - **Expected:** With replacement on, the native primary hides only after the overlay successfully renders the current cue. IINA keeps control of the secondary track; the plugin does not change it.
 
 ## The primary subtitles are hidden
@@ -28,7 +28,7 @@
 
 ## Playback pauses unexpectedly or stays paused after closing a lookup
 
-- **Check:** **Pause playback on lookup** is on by default; **Pause while hovering over subtitles or the translation popup** is off by default. If both are on, either the open lookup or the pointer over the subtitle can hold the same pause. Also check whether you had already paused the video yourself.
+- **Check:** **Pause on lookup** is on by default; **Pause on hover** is off by default. If both are on, either the open lookup or the pointer over the subtitle can hold the same pause. Also check whether you had already paused the video yourself.
 - **Action:** Close the popup and move the pointer away from the interactive subtitle. If you paused the video yourself, use IINA's Play control when ready. Change the two preferences if you don't want the corresponding pauses.
 - **Expected:** If the plugin paused playback and still owns that pause, it resumes only after both reasons are gone. A pause already in effect before hover or lookup is not the plugin's to release.
 
@@ -65,6 +65,6 @@ See the user guide for [all save outcomes](user-guide.md#save-a-translation-opti
 
 ## Updating, disabling, unlinking, or removing with replacement on
 
-- **Check:** If **Replace IINA’s primary subtitles** is on and the overlay has taken over, the plugin may have hidden the native primary. IINA may unload the plugin without giving it a chance to restore visibility.
+- **Check:** If **Replace primary subtitles** is on and the overlay has taken over, the plugin may have hidden the native primary. IINA may unload the plugin without giving it a chance to restore visibility.
 - **Action:** **Before unloading**, turn off **Plugin → Enable subtitle lookup** in the affected player windows. Wait for a subtitled line and verify that the native primary is visible if you want it shown. Then disable or uninstall the plugin in **IINA Settings → Plugins**, install the rebuilt local package to update, or rebuild and restart IINA for a development-linked copy. To remove a development link, follow the [unlink and restart instructions](../README.md#remove-the-development-link).
 - **Expected:** Turning off the overlay while the plugin still runs restores native visibility it changed; it does not reveal a track you had already hidden or change the secondary track. **If it was already force-unloaded**, use IINA's **Subtitles → Show Subtitles** for the primary and confirm an active cue on the selected primary track. You don't need to reinstall the plugin to restore native visibility.

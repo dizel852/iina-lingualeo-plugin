@@ -17,7 +17,7 @@ bun install --frozen-lockfile
 bun run pack
 ```
 
-**Before disabling, uninstalling, or updating:** If you turned on **Replace IINA’s primary subtitles**, turn off **Plugin → Enable subtitle lookup** first. Otherwise, IINA may leave the primary subtitles hidden. Replacement is off by default. See [how to restore native subtitles after unload](docs/troubleshooting.md#updating-disabling-unlinking-or-removing-with-replacement-on).
+**Before disabling, uninstalling, or updating:** If you turned on **Replace primary subtitles**, turn off **Plugin → Enable subtitle lookup** first. Otherwise, IINA may leave the primary subtitles hidden. Replacement is off by default. See [how to restore native subtitles after unload](docs/troubleshooting.md#updating-disabling-unlinking-or-removing-with-replacement-on).
 
 1. If you have a development-linked copy, [unlink it](#remove-the-development-link) before installing the archive.
 2. In **IINA Settings → Plugins → Install Local Package…**, select the generated `.iinaplgz` file in `dist/`.
